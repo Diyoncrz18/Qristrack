@@ -1,30 +1,40 @@
-<img src="branding/logo.svg" width="88" alt="Logo QRISTrack">
+<p align="center">
+  <img src="branding/logo.svg" width="96" alt="Logo QRISTrack">
+</p>
 
-# QRISTrack (open-source, self-hosted)
+<h1 align="center">QRISTrack</h1>
 
-QRISTrack berbasis proyek open-source
-[qris-listener](https://github.com/budimanw1/qris-listener) (lisensi MIT).
-Beberapa nama teknis lama sengaja dipertahankan supaya aplikasi yang sudah
-terpasang dan integrasi yang ada tetap jalan: paket Android
-`id.qrislistener.app`, tautan pairing `qrislistener://`, endpoint
-`/.well-known/qris-listener.json`, dan nama kelas SDK `QrisListener`.
+<p align="center">
+  Deteksi pembayaran QRIS otomatis dari notifikasi aplikasi merchant di HP.<br>
+  Open-source dan self-hosted, tanpa API bank dan tanpa biaya payment gateway per transaksi.
+</p>
 
-Deteksi pembayaran QRIS otomatis dari notifikasi aplikasi merchant —
-tanpa API bank, tanpa payment gateway berbayar per transaksi.
+## Cara kerja
 
-Cara kerja singkat: aplikasi Android di HP merchant membaca notifikasi
-pembayaran dari aplikasi merchant (GoPay Merchant, Shopee Partner, DANA,
-BCA, Livin', BRI, BSI, Grab, dll), server mengekstrak nominalnya dan
-mencocokkannya dengan tagihan yang menunggu (nominal + kode unik).
-Cocok → tagihan lunas, webhook terkirim ke sistem merchant.
+1. Aplikasi Android QRISTrack di HP merchant membaca notifikasi pembayaran
+   dari aplikasi merchant (GoPay Merchant, Shopee Partner, DANA Bisnis, BCA,
+   Livin', BRI, BSI, Grab, dan lainnya).
+2. Server mengekstrak nominalnya dan mencocokkannya dengan tagihan yang
+   menunggu (nominal + kode unik).
+3. Bila cocok, tagihan lunas, halaman bayar langsung menampilkan status
+   lunas, dan webhook terkirim ke sistem merchant.
 
-> Status: **server produksi + dashboard merchant selesai dan teruji**
-> (akun merchant, sesi + CSRF, pairing, HMAC anti-replay, pencocokan
-> invoice, QRIS dinamis, API key untuk POS, webhook dengan retry).
-> **Aplikasi Android** (Kotlin/Compose) ada di `android/` dan APK
-> debug-nya berhasil di-build; lihat `android/README.md` dan
-> `BLUEPRINT.md`.
-> PoC awal tetap ada di folder `poc/` sebagai referensi protokol.
+Dana tidak pernah melewati QRISTrack: server hanya membaca teks notifikasi.
+
+## Isi repo
+
+| Folder | Isi |
+|---|---|
+| `server/` | Server Python (stdlib): dashboard merchant, API, webhook. SQLite bawaan, Postgres/Supabase opsional. |
+| `android/` | Aplikasi Android QRISTrack (Kotlin + Jetpack Compose, Android 8.0 ke atas). |
+| `sdk/` | SDK PHP dan Node satu berkas, plugin WooCommerce. |
+| `mcp/` | Server MCP untuk asisten AI. |
+| `scripts/` | Skrip backup Supabase. |
+| `branding/` | Logo QRISTrack. |
+| `docs/` | Panduan integrasi dan catatan rencana pengembangan. |
+| `poc/` | PoC awal, referensi protokol. |
+
+Desain protokol lengkap ada di `BLUEPRINT.md`.
 
 ## Quickstart (Docker)
 
@@ -35,10 +45,10 @@ docker compose up -d --build
 
 Buka `http://localhost:8791`, daftar akun merchant, lalu:
 
-1. **QRIS** — tambahkan payload QRIS statis Anda (dari aplikasi merchant).
-2. **Perangkat** — buat kode pairing, masukkan di aplikasi Listener.
-3. **Tagihan** — buat tagihan, tampilkan QR dinamis ke pelanggan.
-4. **Pengaturan** — isi URL webhook dan salin API key untuk POS/website.
+1. **QRIS**: tambahkan payload QRIS statis Anda (dari aplikasi merchant).
+2. **Perangkat**: buat kode pairing, masukkan di aplikasi QRISTrack.
+3. **Tagihan**: buat tagihan, tampilkan QR dinamis ke pelanggan.
+4. **Pengaturan**: isi URL webhook dan salin API key untuk POS/website.
 
 Setelah akun pertama dibuat, pendaftaran otomatis tertutup
 (`ALLOW_REGISTRATION` bawaan `0`; akun pertama selalu boleh dibuat
@@ -52,6 +62,37 @@ cd server
 DB_PATH=/var/lib/qris/app.db python3 main.py     # port 8791
 python3 test_e2e.py                              # uji end-to-end
 ```
+
+## Aplikasi Android
+
+Butuh JDK 17 dan Android SDK 35. Dari folder `android`:
+
+```bash
+./gradlew assembleDebug    # APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Setelah APK terpasang di HP merchant:
+
+1. Isi alamat server (`https://…`), lalu ketik atau pindai kode pairing dari
+   menu **Perangkat** di dashboard.
+2. Aktifkan **akses notifikasi** untuk QRISTrack dan izinkan baterai tanpa
+   batas. Halaman Kesehatan Perangkat di aplikasi memandu langkahnya.
+3. Untuk DANA Bisnis, notifikasi "Pembayaran Masuk" dibaca dengan parser
+   ketat: hanya teks yang memuat kata uang masuk yang dihitung.
+
+Detail fitur dan izin ada di `android/README.md`.
+
+## Logo
+
+Logo QRISTrack berupa kode QR 21×21 modul dengan pola penyelaras hijau
+(`branding/logo.svg`). Versi kecilnya, tiga penanda sudut dan penyelaras,
+dipakai untuk favicon, header dashboard, dan ikon notifikasi Android.
+
+| Warna | Hex |
+|---|---|
+| Hitam | `#0F172A` |
+| Hijau | `#16A34A` |
+| Hijau terang (latar gelap) | `#4ADE80` |
 
 ## API
 
@@ -74,7 +115,7 @@ dipakai (anti-replay). Endpoint: `POST /v1/listener/pair`,
 
 ### POS / website merchant (API key)
 
-**REST API v2 (disarankan)** — mengikuti standar modern: OpenAPI 3.1,
+**REST API v2 (disarankan)** mengikuti standar modern: OpenAPI 3.1,
 error RFC 9457 (`application/problem+json`), `Idempotency-Key`,
 cursor pagination, ETag/`If-None-Match`, dan rate limit 120/menit.
 Dokumentasi interaktif (Swagger UI) di **`/api/docs`**, spesifikasi
@@ -132,13 +173,13 @@ Dokumentasi lengkap di dashboard menu **Dokumentasi API** dan Swagger UI
 di `/api/docs`. SDK satu berkas: `sdk/php/QrisListener.php`,
 `sdk/node/qris-listener.js`, plugin WooCommerce di `sdk/wordpress/`.
 Server **MCP** untuk asisten AI ada di `mcp/` (8 alat: buat/cek tagihan,
-simulasi mode uji, perangkat, event) — lihat `mcp/README.md`.
+simulasi mode uji, perangkat, event); lihat `mcp/README.md`.
 
 ### Keunggulan tambahan (di atas paritas)
 
 - **Template parser per aplikasi** (menu Parser): pola regex membaca
   nominal bisa diperbaiki dari dashboard bila format notifikasi aplikasi
-  merchant berubah — tanpa update APK. Dilengkapi alat uji tempel-teks.
+  merchant berubah, tanpa update APK. Dilengkapi alat uji tempel-teks.
 - **Paket aplikasi tambahan**: daftarkan package e-wallet lain di
   Pengaturan; HP listener langsung memantaunya lewat config server.
 - **Link bayar** (menu Link Bayar): URL publik `/l/{slug}` untuk dibagikan
@@ -156,14 +197,14 @@ simulasi mode uji, perangkat, event) — lihat `mcp/README.md`.
 
 ## Keamanan & catatan
 
-- Letakkan server di belakang HTTPS (reverse proxy) untuk produksi —
-  aplikasi Android memin host API-nya. `docker-compose.yml` mengikat
+- Letakkan server di belakang HTTPS (reverse proxy) untuk produksi,
+  karena aplikasi Android memin host API-nya. `docker-compose.yml` mengikat
   port hanya ke `127.0.0.1:8791`, jadi reverse proxy adalah
   satu-satunya pintu publik. Password disimpan PBKDF2-SHA256,
   sesi cookie HttpOnly + CSRF, login dibatasi 5 percobaan/5 menit.
 - URL webhook/notifikasi ke alamat privat dan loopback ditolak
   penjaga SSRF. Untuk pengembangan/uji lokal, set
-  `ALLOW_LOCAL_WEBHOOKS=1` — jangan pernah di server publik.
+  `ALLOW_LOCAL_WEBHOOKS=1`, jangan pernah di server publik.
 - Server hanya membaca teks notifikasi; dana tidak pernah melewati
   layanan ini. QRIS dinamis dibuat dengan menyisipkan nominal ke payload
   QRIS statis milik merchant sendiri (EMVCo tag 54 + CRC16 ulang).
@@ -174,13 +215,13 @@ simulasi mode uji, perangkat, event) — lihat `mcp/README.md`.
 ## Backup, restore & retensi data
 
 **Backup otomatis.** Worker membuat backup `app.db` tiap 24 jam
-(`BACKUP_INTERVAL_HOURS`, 0 = mati) memakai SQLite online backup API —
-aman saat server jalan. Salinan bertimestamp WIB (`app-YYYYMMDD-HHMMSS.db`)
+(`BACKUP_INTERVAL_HOURS`, 0 = mati) memakai SQLite online backup API,
+jadi aman saat server jalan. Salinan bertimestamp WIB (`app-YYYYMMDD-HHMMSS.db`)
 disimpan di `BACKUP_DIR` (bawaan: folder `backups` di samping file DB,
 di Docker berarti `/data/backups`), diverifikasi `PRAGMA integrity_check`,
 dan dirotasi menyimpan 14 terakhir (`BACKUP_KEEP`). Manual:
 `python3 server/backup.py` (buat sekarang), `--list`, `--verify FILE`.
-Salin berkala ke luar server — backup di volume yang sama tidak
+Salin berkala ke luar server, karena backup di volume yang sama tidak
 menolong bila volume hilang.
 
 **Restore.** 1) Hentikan container (`docker compose down`).
@@ -193,7 +234,7 @@ ulang karena secret perangkat ikut di dalam backup.
 **Retensi.** Sapuan tiap jam menghapus baris yang lebih tua dari masa
 retensi (hari; 0 = jangan hapus): `seen_signatures` 30
 (`RETENTION_SEEN_SIGNATURES_DAYS`), `idempotency_keys` 7,
-`webhook_deliveries` 90 (hanya status final — yang masih pending
+`webhook_deliveries` 90 (hanya status final; yang masih pending
 retry tidak pernah dihapus), `events` 180, `api_events` 180.
 `contact_messages` tidak dihapus otomatis (pesan manusia, volume
 kecil). Penghapusan per batch agar tidak mengunci database lama.
@@ -357,7 +398,14 @@ paket Anda dan jangan mengandalkannya saja.
   30 detik, dan state di memori (`_rate_hits`, `_poll_counts` di
   `http_app.py`). Gunakan VPS, server rumah dengan tunnel, atau host Docker.
 
-## Lisensi
+## Lisensi dan kredit
 
-MIT (lihat `LICENSE`). Bila ingin mewajibkan turunan SaaS membuka kode
-sumbernya, pertimbangkan AGPL-3.0 — putuskan sebelum rilis publik.
+MIT (lihat `LICENSE`). QRISTrack berbasis proyek open-source
+[qris-listener](https://github.com/budimanw1/qris-listener) karya Indra,
+yang juga berlisensi MIT.
+
+Beberapa nama teknis lama sengaja dipertahankan supaya aplikasi yang sudah
+terpasang dan integrasi yang ada tetap jalan: paket Android
+`id.qrislistener.app`, tautan pairing `qrislistener://`, endpoint
+`/.well-known/qris-listener.json`, nama kelas SDK `QrisListener`, dan id
+gateway WooCommerce `qris_listener`.

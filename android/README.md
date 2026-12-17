@@ -1,4 +1,4 @@
-# QRISTrack — Aplikasi Android
+# Aplikasi Android QRISTrack
 
 Aplikasi listener notifikasi pembayaran QRIS untuk server
 self-hosted di folder `../server`. Kotlin + Jetpack Compose,
@@ -50,5 +50,5 @@ Butuh JDK 17 + Android SDK (platform 35, build-tools 35).
    pairing, hubungkan.
 3. Aktifkan **akses notifikasi** untuk QRISTrack dan izinkan
    baterai tanpa batas (halaman Kesehatan Perangkat memandu).
-4. Buat tagihan di dashboard, pelanggan membayar QRIS — pembayaran
+4. Buat tagihan di dashboard, pelanggan membayar QRIS, lalu pembayaran
    terdeteksi otomatis dan diumumkan.
