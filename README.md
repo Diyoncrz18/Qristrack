@@ -1,3 +1,5 @@
+<img src="branding/logo.svg" width="88" alt="Logo QRISTrack">
+
 # QRISTrack (open-source, self-hosted)
 
 QRISTrack berbasis proyek open-source

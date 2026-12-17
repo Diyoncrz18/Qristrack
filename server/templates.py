@@ -555,32 +555,21 @@ try{store.setItem(key,'closed');}catch(e){}});})();
 </script>"""
 
 _FAVICON = ("<link rel='icon' href=\"data:image/svg+xml,"
-            "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E"
-            "%3Cpath fill='%231d4ed8' fill-rule='evenodd' d='M19 32h32a7 7 0 0 1 7 7v32"
-            "a7 7 0 0 1-7 7H19a7 7 0 0 1-7-7V39a7 7 0 0 1 7-7zM25 40.5h20a4.5 4.5 0 0 1"
-            " 4.5 4.5v20a4.5 4.5 0 0 1-4.5 4.5H25a4.5 4.5 0 0 1-4.5-4.5V45a4.5 4.5 0 0 1"
-            " 4.5-4.5z'/%3E"
-            "%3Crect x='27.5' y='47.5' width='15' height='15' rx='3' fill='%231d4ed8'/%3E"
-            "%3Ccircle cx='60' cy='32' r='3.4' fill='%231d4ed8'/%3E"
-            "%3Cg fill='none' stroke='%231d4ed8' stroke-width='5' stroke-linecap='round'%3E"
-            "%3Cpath d='M61.9 21.2A11 11 0 0 1 70.8 33.9'/%3E"
-            "%3Cpath d='M63.5 12.3A20 20 0 0 1 79.7 35.5'/%3E"
-            "%3Cpath d='M65 3.4A29 29 0 0 1 88.6 37'/%3E%3C/g%3E%3C/svg%3E\">")
+            "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Crec"
+            "t width='19' height='19' rx='4' fill='%23fff'/%3E%3Cg transform='trans"
+            "late(1 1)'%3E%3Cpath fill='%230F172A' fill-rule='evenodd' d='M0 0h7v7h"
+            "-7zM1 1v5h5v-5zM2 2h3v3h-3zM10 0h7v7h-7zM11 1v5h5v-5zM12 2h3v3h-3zM0 1"
+            "0h7v7h-7zM1 11v5h5v-5zM2 12h3v3h-3z'/%3E%3Cpath fill='%2316A34A' fill-"
+            "rule='evenodd' d='M11 11h5v5h-5zM12 12v3h3v-3zM13 13h1v1h-1z'/%3E%3C/g"
+            "%3E%3C/svg%3E"
+            "\">")
 
 
 def _logo_svg() -> str:
-    """Logo Radar-QR: kotak penanda QR + busur dengar (pilihan Indra)."""
-    return ("<svg width='30' height='30' viewBox='0 0 100 100' aria-hidden='true'>"
-            "<path fill='currentColor' fill-rule='evenodd' d='"
-            "M19 32h32a7 7 0 0 1 7 7v32a7 7 0 0 1-7 7H19a7 7 0 0 1-7-7V39a7 7 0 0 1 7-7z"
-            "M25 40.5h20a4.5 4.5 0 0 1 4.5 4.5v20a4.5 4.5 0 0 1-4.5 4.5H25"
-            "a4.5 4.5 0 0 1-4.5-4.5V45a4.5 4.5 0 0 1 4.5-4.5z'/>"
-            "<rect x='27.5' y='47.5' width='15' height='15' rx='3' fill='currentColor'/>"
-            "<circle cx='60' cy='32' r='3.4' fill='currentColor'/>"
-            "<g fill='none' stroke='currentColor' stroke-width='5' stroke-linecap='round'>"
-            "<path d='M61.9 21.2A11 11 0 0 1 70.8 33.9'/>"
-            "<path d='M63.5 12.3A20 20 0 0 1 79.7 35.5'/>"
-            "<path d='M65 3.4A29 29 0 0 1 88.6 37'/></g></svg>")
+    """Logo QR Klasik versi kecil: tiga penanda QR + pola penyelaras hijau."""
+    return ("<svg width='30' height='30' viewBox='0 0 17 17' aria-hidden='true'>"
+            "<path fill='currentColor' fill-rule='evenodd' d='M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM10 0h7v7h-7zM11 1v5h5v-5zM12 2h3v3h-3zM0 10h7v7h-7zM1 11v5h5v-5zM2 12h3v3h-3z'/>"
+            "<path fill='#16A34A' fill-rule='evenodd' d='M11 11h5v5h-5zM12 12v3h3v-3zM13 13h1v1h-1z'/></svg>")
 
 
 def _icon(path_d: str) -> str:
