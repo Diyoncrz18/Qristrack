@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="branding/logo.svg" width="96" alt="Logo QRISTrack">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo-dark.svg">
+    <img src="branding/logo.svg" width="96" alt="Logo QRISTrack">
+  </picture>
 </p>
 
 <h1 align="center">QRISTrack</h1>
@@ -85,7 +88,7 @@ Detail fitur dan izin ada di `android/README.md`.
 ## Logo
 
 Logo QRISTrack berupa kode QR 21×21 modul dengan pola penyelaras hijau
-(`branding/logo.svg`). Versi kecilnya, tiga penanda sudut dan penyelaras,
+(`branding/logo.svg`, versi latar gelap `branding/logo-dark.svg`). Versi kecilnya, tiga penanda sudut dan penyelaras,
 dipakai untuk favicon, header dashboard, dan ikon notifikasi Android.
 
 | Warna | Hex |
