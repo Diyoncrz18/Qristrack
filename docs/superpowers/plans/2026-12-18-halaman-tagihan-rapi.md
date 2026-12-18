@@ -42,7 +42,7 @@
 
 ---
 
-### Tugas 1: Filter status dan paginasi di server
+### Task 1: Filter status dan paginasi di server
 
 **Berkas:**
 - Ubah: `server/http_app.py` (handler `if path == "/invoices" and method == "GET":`, sekitar baris 1673)
@@ -89,7 +89,7 @@ check("tagihan: page bukan angka = halaman 1",
 
 - [ ] **Langkah 5: Commit.** `git add server/http_app.py server/test_e2e.py`, lalu `git commit -m "feat(tagihan): filter status dan paginasi 25 per halaman"`.
 
-### Tugas 2: Tampilan daftar tagihan
+### Task 2: Tampilan daftar tagihan
 
 **Berkas:**
 - Ubah: `server/templates.py` (`invoices_page`, sekitar baris 1533; string `CSS` di dekat blok `/* --- halaman QRIS --- */`)
@@ -157,7 +157,7 @@ check("tagihan: polling membawa filter", "format=json&status=cancelled" in h_c1)
 
 - [ ] **Langkah 5: Commit.** `git add server/templates.py server/test_e2e.py`, lalu `git commit -m "feat(tagihan): rapikan daftar tagihan bergaya dasbor"`.
 
-### Tugas 3: Verifikasi di browser
+### Task 3: Verifikasi di browser
 
 **Berkas:** tidak ada perubahan kode, kecuali perbaikan dari temuan langkah ini (commit terpisah).
 
