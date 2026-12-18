@@ -301,7 +301,7 @@ details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
   font-size:20px;line-height:1;border-radius:var(--radius-s)}
 .qs-close:hover{background:rgba(127,127,127,.18)}
 /* --- daftar tagihan --- */
-.num{text-align:right;font-variant-numeric:tabular-nums}
+.inv-card .num{text-align:right;font-variant-numeric:tabular-nums}
 .card-h-actions{display:flex;gap:8px}
 .filter .count{font-size:12px;color:var(--ink-2);margin-left:4px}
 .pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
@@ -309,7 +309,7 @@ details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
 @media (max-width:720px){.inv-card table{min-width:0}}
 @media (min-width:721px){.inv-card td.num .sub{white-space:nowrap}}
 @media (max-width:560px){
-  .card-h{flex-wrap:wrap}
+  .inv-card .card-h{flex-wrap:wrap}
   .card-h-actions{flex-basis:100%}
 }
 /* --- halaman QRIS --- */
@@ -1322,7 +1322,8 @@ def _poll_script(snapshot: dict, url: str, reload_on_missing: bool = False) -> s
     pengguna sedang tidak berinteraksi (tidak membajak fokus/scroll).
 
     reload_on_missing: muat ulang juga bila tagihan di snapshot tidak lagi
-    ada di respons (daftar terfilter: tagihan yang berubah status keluar)."""
+    ada di daftar respons (tab terfilter: tagihan yang berubah status keluar).
+    Respons tanpa daftar (mis. galat 500) diabaikan."""
     import json as _json
     snap = _json.dumps(snapshot).replace("</", "<\\/")
     return (
@@ -1336,7 +1337,7 @@ def _poll_script(snapshot: dict, url: str, reload_on_missing: bool = False) -> s
         ".then(function(d){var list=d.invoices||[d];var seen=0;"
         "for(var i=0;i<list.length;i++){var it=list[i];if(snap[it.id]!==undefined){seen++;"
         "if(snap[it.id]!==it.status){qrisReload();return;}}}"
-        "if(miss&&seen<Object.keys(snap).length)qrisReload();})"
+        "if(miss&&d.invoices&&seen<Object.keys(snap).length)qrisReload();})"
         ".catch(function(){});"
         # 1 dtk agar status lunas tampil < 3 dtk setelah notifikasi masuk.
         "},1000);})();</script>"
@@ -1593,6 +1594,10 @@ def invoices_page(session, invoices: list, status: str | None = None,
         body = ("<table><tr><th scope=\"col\">Tagihan</th><th scope=\"col\" class=\"num\">Total bayar</th>"
                 "<th scope=\"col\">Status</th></tr>"
                 + "".join(_invoice_row(i) for i in invoices) + "</table>")
+    elif total and page > 1:
+        body = _empty_state(_ICON_LIST, "Halaman ini kosong",
+                            "Tidak ada tagihan lagi di halaman ini.",
+                            link(1), "Kembali ke halaman 1")
     elif total:
         body = _empty_state(_ICON_LIST, "Tidak ada tagihan di sini",
                             "Belum ada tagihan dengan status ini.",
@@ -1612,7 +1617,7 @@ def invoices_page(session, invoices: list, status: str | None = None,
 <p class="muted card-sub">Total bayar adalah nominal ditambah kode unik Rp1 sampai Rp999, supaya pembayaran cocok otomatis ke tagihan yang benar.</p>
 <nav class="filter" aria-label="Saring status tagihan">{tabs}</nav>
 {body}{pager}</section>"""
-        + _poll_script({i["id"]: i["status"] for i in invoices}, poll, reload_on_missing=True))
+        + _poll_script({i["id"]: i["status"] for i in invoices}, poll, reload_on_missing=bool(status)))
 
 
 def invoice_new_page(session, qris_list: list, error: str = "",
