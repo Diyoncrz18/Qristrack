@@ -1518,6 +1518,59 @@ try:
           str(_kini.year) not in _tpl_tgl._ts_short(int(_kini.timestamp() * 1000)))
     check("tanggal ringkas: kosong jadi tanda strip", _tpl_tgl._ts_short(None) == "-")
 
+    # --- halaman Perangkat ---
+    _now_dev = int(time.time() * 1000)
+    _sess_dev = {"merchant_name": "Uji", "csrf": "x"}
+
+    def _dev(i, **kw):
+        d = {"id": f"dev-{i}", "name": f"HP {i}", "app_version": "0.3.2",
+             "paired_at": _now_dev - 86400000, "last_seen_at": _now_dev - 60000,
+             "revoked": 0}
+        d.update(kw)
+        return d
+
+    def _isi(h):
+        return h.split("<main", 1)[1].split("</main>", 1)[0]
+
+    _hd0 = _isi(_tpl_tgl.devices_page(_sess_dev, []))
+    check("perangkat: kosong menampilkan empty state", "Belum ada HP terhubung" in _hd0)
+    check("perangkat: tombol hubungkan di kepala kartu",
+          '<form method="post" action="/devices/pair-code" class="card-h-actions">' in _hd0)
+    check("perangkat: kosong tanpa tanda pisah panjang", "\u2014" not in _hd0)
+    _rows_dev = [_dev(1), _dev(2, name=None, app_version=None, last_seen_at=None),
+                 _dev(3, last_seen_at=_now_dev - 3 * 86400000), _dev(4, revoked=1)]
+    _hd1 = _isi(_tpl_tgl.devices_page(_sess_dev, _rows_dev))
+    check("perangkat: ringkasan online di kepala kartu", "1 dari 3 online" in _hd1)
+    check("perangkat: nama kosong diberi label", "Tanpa nama" in _hd1)
+    check("perangkat: versi kosong diberi label", "Versi belum diketahui" in _hd1)
+    check("perangkat: belum pernah terhubung", "Belum pernah terhubung" in _hd1)
+    check("perangkat: terakhir aktif memakai tanggal ringkas",
+          _tpl_tgl._ts_short(_now_dev - 60000) in _hd1)
+    check("perangkat: HP dicabut tanpa tombol cabut", _hd1.count("/revoke'") == 3)
+    check("perangkat: tombol cabut berlabel nama HP", "aria-label='Cabut HP 1'" in _hd1)
+    check("perangkat: daftar tanpa tanda pisah panjang", "\u2014" not in _hd1)
+    _hd2 = _isi(_tpl_tgl.devices_page(
+        _sess_dev, _rows_dev, pair_code="ABCD1234",
+        pair_link="qrislistener://pair?code=ABCD1234&api=http%3A%2F%2Fx"))
+    check("perangkat: kode pairing tampil", "id='pair-code'>ABCD1234<" in _hd2)
+    check("perangkat: satu tombol buat kode saat kode tampil",
+          _hd2.count("/devices/pair-code") == 1)
+    check("perangkat: kode pairing tanpa tanda pisah panjang", "\u2014" not in _hd2)
+
+    # HP yang dicabut turun ke bawah daftar; form cabut dan CSRF tetap jalan.
+    _dev_kasir = testdb.query("SELECT id FROM devices WHERE name=?", ("HP Kasir",))[0]["id"]
+    _dev_n = testdb.query("SELECT id FROM devices WHERE name=?", ("N" * 100,))[0]["id"]
+    _, _hd = req("GET", "/devices")
+    _st_cabut, _ = req("POST", f"/devices/{_dev_n}/revoke", {"csrf": csrf_from(_hd)})
+    _, _hd = req("GET", "/devices")
+    check("perangkat: cabut HP berhasil", _st_cabut == 200 and "Dicabut" in _hd)
+    check("perangkat: HP dicabut di bawah HP aktif",
+          _hd.index("HP Kasir") < _hd.index("N" * 100))
+    _, _jd = req("GET", "/devices?format=json")
+    check("perangkat: JSON status dicabut",
+          {x["id"]: x["state"] for x in json.loads(_jd)["devices"]}.get(_dev_n) == "revoked"
+          and _dev_kasir in {x["id"] for x in json.loads(_jd)["devices"]})
+
     print(f"\nSemua {len(PASS)} pemeriksaan lolos.")
 finally:
     proc.terminate()

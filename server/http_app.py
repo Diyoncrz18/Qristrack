@@ -1877,7 +1877,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/devices" and method == "GET":
             rows = c.execute(
-                "SELECT * FROM devices WHERE merchant_id=? ORDER BY paired_at DESC",
+                "SELECT * FROM devices WHERE merchant_id=? ORDER BY revoked, paired_at DESC",
                 (mid,)).fetchall()
             if parse_qs(urlparse(self.path).query).get("format") == ["json"]:
                 return self._json(200, {"devices": [
@@ -1894,7 +1894,7 @@ class Handler(BaseHTTPRequestHandler):
             self._check_csrf(session, form)
             code = services.create_pair_code(mid)
             rows = c.execute(
-                "SELECT * FROM devices WHERE merchant_id=? ORDER BY paired_at DESC",
+                "SELECT * FROM devices WHERE merchant_id=? ORDER BY revoked, paired_at DESC",
                 (mid,)).fetchall()
             host = self.headers.get("Host", "")
             proto = self.headers.get("X-Forwarded-Proto", "")
