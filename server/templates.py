@@ -66,7 +66,6 @@ a:hover{text-decoration-color:var(--ink)}
 .pair-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .pair-actions button{margin:0}
 .pair-wait{margin-top:12px;font-weight:600}
-.pair-steps{color:var(--ink-2);font-size:13px;margin:0}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
   border-top-color:var(--ink);border-radius:50%;vertical-align:-2px;
   animation:spin .8s linear infinite}
@@ -383,9 +382,21 @@ textarea.mono{line-height:1.5;resize:vertical}
 .dev-card td.act{text-align:right}
 .dev-card td form{display:inline;margin:0}
 .dev-card td button.ghost{color:var(--bad-ink)}
+.dev-revoked{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+.dev-revoked summary{cursor:pointer;padding:10px 0;font-size:13px;color:var(--ink-2)}
+.dev-revoked summary:hover{color:var(--ink)}
 .dev-steps{margin:0}
 .dev-steps li{margin:6px 0}
-@media (min-width:721px){.dev-card td.last{white-space:nowrap}}
+/* Lebar kolom tetap agar tabel HP dicabut sejajar dengan tabel utama. */
+@media (min-width:721px){
+  .dev-card table{table-layout:fixed}
+  .dev-card th:nth-child(2){width:24%}
+  .dev-card th:nth-child(3){width:18%}
+  .dev-card th:nth-child(4){width:104px}
+}
+.pair-host code{display:inline-block;max-width:100%;overflow-wrap:anywhere;vertical-align:top}
+.pair-steps{margin:4px 0 12px;padding-left:20px;font-size:13px;color:var(--ink-2)}
+.pair-steps li{margin:2px 0}
 /* Lebar sempit: tiap HP jadi dua baris, status dan tombol cabut di bawah. */
 @media (max-width:720px){
   .dev-card table{min-width:0}
@@ -402,10 +413,11 @@ textarea.mono{line-height:1.5;resize:vertical}
   .pair-info p{margin-left:auto;margin-right:auto}
   .pair-actions{justify-content:center}
   .pair-bar{margin:0 auto}
+  .pair-steps{display:inline-block;text-align:left}
 }
 @media (max-width:560px){
   .dev-card .card-h{flex-wrap:wrap}
-  .pair-f>a,.pair-f>form{flex:1}
+  .card-f.pair-f{display:grid;grid-template-columns:1fr 1fr}
   .card-f.pair-f .btn,.pair-f button{width:100%}
 }
 
@@ -1946,18 +1958,27 @@ def _device_row(session, d) -> str:
             f"<td>{device_badge(d)}</td><td class='act'>{action}</td></tr>")
 
 
+def _online_summary(online: int, active: int) -> str:
+    if not active:
+        return ""
+    kls = " online" if online == active else " offline" if online == 0 else ""
+    return f"<span class='badge{kls}'>{online} dari {active} online</span>"
+
+
 def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
                  pair_link: str = "", pair_ttl: int = 900) -> str:
     active = [d for d in devices if not d["revoked"]]
+    revoked = [d for d in devices if d["revoked"]]
     online = sum(device_state(d) == "online" for d in active)
-    head_badge = f"<span class='badge'>{online} dari {len(active)} online</span>" if active else ""
+    head_badge = _online_summary(online, len(active))
     head_action = "" if pair_code else (
         f'<form method="post" action="/devices/pair-code" class="card-h-actions">'
         f"{csrf_input(session)}<button class='btn sm' type='submit'>+ Hubungkan HP</button></form>")
-    if devices:
-        body = ("<table><tr><th scope=\"col\">Perangkat</th><th scope=\"col\">Terakhir aktif</th>"
-                "<th scope=\"col\">Status</th><th scope=\"col\"><span class='sr-only'>Aksi</span></th></tr>"
-                + "".join(_device_row(session, d) for d in devices) + "</table>")
+    th_row = ("<tr><th scope=\"col\">Perangkat</th><th scope=\"col\">Terakhir aktif</th>"
+              "<th scope=\"col\">Status</th><th scope=\"col\"><span class='sr-only'>Aksi</span></th></tr>")
+    if active:
+        body = ("<table>" + th_row
+                + "".join(_device_row(session, d) for d in active) + "</table>")
     else:
         body = _empty_state(
             _ICON_PHONE, "Belum ada HP terhubung",
@@ -1965,7 +1986,11 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
             if pair_code else
             "Klik <b>Hubungkan HP</b>, lalu ikuti langkah di bawah. HP inilah yang "
             "membaca notifikasi pembayaran di toko Anda.")
-    steps = "" if pair_code else f"""
+    if revoked:
+        body += (f"<details class='dev-revoked'><summary>HP dicabut ({len(revoked)})</summary>"
+                 "<table>" + th_row
+                 + "".join(_device_row(session, d) for d in revoked) + "</table></details>")
+    steps = "" if pair_code or active else f"""
 <section class="card"><div class="card-h"><h3>{_ICON_LIST}Cara menghubungkan HP</h3></div>
 <p class="muted card-sub">Cukup sekali untuk tiap HP. Setelah terhubung, aplikasi mengirim
 heartbeat ke server tiap ±3 menit.</p>
@@ -1998,11 +2023,11 @@ heartbeat ke server tiap ±3 menit.</p>
             "</div>"
             "<p class='muted'>Pindai QR ini dari aplikasi <b>QRISTrack</b> di HP toko, "
             "atau ketik kode sekali pakai ini secara manual.</p>"
-            + (f"<p class='muted'>Alamat server terisi otomatis: <code>{esc(api_host)}</code></p>"
+            + (f"<p class='muted pair-host'>Alamat server terisi otomatis: <code>{esc(api_host)}</code></p>"
                if api_host else "")
-            + "<p class='pair-steps'>1. Pindai QR atau ketik kode &nbsp;·&nbsp; "
-            "2. Izinkan akses notifikasi &nbsp;·&nbsp; "
-            "3. HP muncul <b>Online</b> di daftar bawah</p>"
+            + "<ol class='pair-steps'><li>Pindai QR atau ketik kode di aplikasi</li>"
+            "<li>Izinkan akses notifikasi</li>"
+            "<li>Tunggu HP muncul <b>Online</b> di daftar</li></ol>"
             "<div class='pair-wait' id='pair-wait' role='status'>"
             "<span class='spin' aria-hidden='true'></span> Menunggu HP terhubung…</div>"
             "</div></div>"
@@ -2011,7 +2036,7 @@ heartbeat ke server tiap ±3 menit.</p>
             "<button class='ghost' type='submit'>Buat kode baru</button></form></div>"
             "</section>"
             "<script src=\"/static/qrcode.js\"></script>"
-            f"<script>var pqr=qrcode(0,'M');pqr.addData({js_str(link)});pqr.make();"
+            f"<script>history.replaceState(null,'','/devices');var pqr=qrcode(0,'M');pqr.addData({js_str(link)});pqr.make();"
             "document.getElementById('pairqr').innerHTML="
             "pqr.createSvgTag({cellSize:4,margin:8,scalable:true});"
             f"var sisa={pair_ttl};var el=document.getElementById('pair-count');"
