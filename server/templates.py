@@ -787,6 +787,7 @@ _ICON_BELL = _icon("M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 004 
 _ICON_CHART = _icon("M5 20v-6M12 20V6M19 20v-10M3 20h18")
 _ICON_CODE = _icon("M8 6l-6 6 6 6M16 6l6 6-6 6")
 _ICON_BOOK = _icon("M4 19.5A2.5 2.5 0 016.5 17H20V4H6.5A2.5 2.5 0 004 6.5v13zM4 19.5A2.5 2.5 0 006.5 22H20v-5")
+_ICON_HELP = _icon("M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01")
 _ICON_KEY = _icon("M14 10a4 4 0 104 4c.5 0 1-.2 1.4-.6L21 12M14 10l7-7M17 6l3 3")
 _ICON_HOOK = _icon("M6 3v6a4 4 0 004 4h8M14 9l4 4-4 4")
 _ICON_LOGOUT = _icon("M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9")
@@ -803,7 +804,7 @@ _NAV_ICONS = {
     "/qris": _ICON_QR, "/devices": _ICON_PHONE, "/events": _ICON_BELL,
     "/analytics": _ICON_CHART, "/webhooks": _ICON_HOOK, "/parser": _ICON_CODE,
     "/contact-messages": _ICON_MAIL,
-    "/settings": _ICON_GEAR, "/docs": _ICON_BOOK,
+    "/settings": _ICON_GEAR, "/panduan/": _ICON_HELP, "/docs": _ICON_BOOK,
 }
 _ICON_CHECK = _icon("M22 11.1V12a10 10 0 11-5.9-9.1M22 4L12 14l-3-3")
 _ICON_WALLET = _icon("M21 12V7H5a2 2 0 010-4h14v4M3 5v14a2 2 0 002 2h16v-5M18 12a2 2 0 000 4h4v-4z")
@@ -1048,6 +1049,7 @@ def layout(title: str, session, content: str, allow_register: bool = True,
             '<a href="/analytics">Analitik</a><a href="/webhooks">Log Webhook</a>'
             '<a href="/parser">Parser</a>' + _kontak +
             '<a href="/settings">Pengaturan</a>'
+            '<a href="/panduan/">Panduan</a>'
             '<a href="/docs">Dokumentasi API</a>'
         )
         who = f'<span class="who">{esc(session["merchant_name"])}</span>'
@@ -1077,7 +1079,8 @@ def layout(title: str, session, content: str, allow_register: bool = True,
             + (_nav_link("/contact-messages", "Pesan Kontak")
                if _is_operator(session) else "")
             + "<div class='nav-label'>Akun</div>"
-            + _nav_link("/settings", "Pengaturan") + _nav_link("/docs", "Dokumentasi API")
+            + _nav_link("/settings", "Pengaturan") + _nav_link("/panduan/", "Panduan")
+            + _nav_link("/docs", "Dokumentasi API")
         )
         sidebar = (
             f"<aside class='sidebar'>{brand}"
@@ -1167,6 +1170,7 @@ def layout(title: str, session, content: str, allow_register: bool = True,
         f"<header{header_class}>{brand}{nav}</header>"
         f"<main id='konten'><h1 class='sr-only'>{esc(title)}</h1>{content}</main>"
         f"<footer>QRISTrack — open-source, self-hosted. · "
+        f"<a href='/panduan/'>Panduan</a> · "
         f"<a href='/api/docs'>Dokumentasi API</a> · "
         f"<a href='https://github.com/budimanw1/qris-listener'>GitHub</a> · "
         f"<a href='/contact'>Kontak</a></footer>"

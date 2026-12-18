@@ -35,6 +35,14 @@ _idem_lock = threading.Lock()
 
 ALLOW_REGISTRATION = os.environ.get("ALLOW_REGISTRATION", "0") == "1"
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+# Situs docs statis di folder docs-site sebelah server/ (di image Docker:
+# /docs-site). Pola nama yang ketat membuat path tidak bisa keluar folder.
+DOCS_DIR = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, "docs-site"))
+_DOCS_FILE = re.compile(r"/panduan/((?:assets/)?[a-z0-9-]+\.(html|css|js|svg|jpg))")
+_DOCS_TYPES = {"html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8",
+               "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml",
+               "jpg": "image/jpeg"}
 _login_attempts: dict[str, list[float]] = {}
 
 
@@ -485,6 +493,19 @@ class Handler(BaseHTTPRequestHandler):
         }).encode()
         self._send(405, body, "application/json", {"Allow": self._ALLOW})
 
+    def _docs_site(self, path: str):
+        # Publik (tanpa sesi), sama seperti /api/docs.
+        m = _DOCS_FILE.fullmatch("/panduan/index.html" if path == "/panduan/" else path)
+        if m:
+            try:
+                with open(os.path.join(DOCS_DIR, m.group(1)), "rb") as fh:
+                    return self._send(200, fh.read(), _DOCS_TYPES[m.group(2)],
+                                      {"Cache-Control": "public, max-age=300"})
+            except OSError:
+                pass
+        return self._html(404, tpl.not_found_page(
+            allow_register=registration_open()))
+
     def _route(self, raw: bytes):
         path = urlparse(self.path).path
         method = "GET" if self.command == "HEAD" else self.command
@@ -508,6 +529,10 @@ class Handler(BaseHTTPRequestHandler):
                 with open(os.path.join(STATIC_DIR, os.path.basename(path)), "rb") as fh:
                     return self._send(200, fh.read(), ctype,
                                       {"Cache-Control": "public, max-age=3600"})
+            if path == "/panduan" and method == "GET":
+                return self._redirect("/panduan/")
+            if path.startswith("/panduan/") and method == "GET":
+                return self._docs_site(path)
             if path == "/api/v2/openapi.json" and method == "GET":
                 return self._json(200, openapi_spec.spec())
             if path == "/api/docs" and method == "GET":
