@@ -18,6 +18,7 @@
 <p class="lead">QRISTrack tidak pernah memegang dana, tetapi tetap menyimpan data yang perlu dilindungi: akun merchant, secret perangkat, dan riwayat pembayaran. Berikut cara server menjaganya dan apa yang perlu Anda lakukan.</p>
 
 <h2>Daftar periksa produksi</h2>
+<p>Pengaturan bawaan QRISTrack sudah aman, tetapi beberapa hal bergantung pada cara Anda memasang server. Periksa daftar ini sebelum server dibuka untuk umum dan setiap kali Anda memindahkan atau memperbarui server.</p>
 <ul>
 <li>Jalankan server di belakang <b>HTTPS</b> lewat reverse proxy. Aplikasi Android mengunci host API-nya saat pairing.</li>
 <li>Biarkan port server hanya terikat ke <code>127.0.0.1</code>, seperti bawaan <code>docker-compose.yml</code>, agar reverse proxy menjadi satu-satunya pintu publik.</li>
@@ -28,6 +29,7 @@
 </ul>
 
 <h2>Akun dan sesi</h2>
+<p>Akun merchant membuka akses ke tagihan, API key, dan pengaturan webhook, jadi server melindunginya berlapis. Semua perlindungan berikut aktif otomatis tanpa perlu diatur.</p>
 <ul>
 <li>Password disimpan dengan PBKDF2-SHA256.</li>
 <li>Sesi dashboard memakai cookie HttpOnly dengan perlindungan CSRF di setiap form. Masa berlakunya diatur dengan <code>SESSION_TTL_DAYS</code>.</li>
@@ -39,6 +41,7 @@
 <p>Setiap request dari HP ditandatangani HMAC-SHA256 dengan secret unik per perangkat. Server menolak timestamp di luar ±300 detik dan tanda tangan yang pernah dipakai, sehingga request yang disadap tidak bisa diputar ulang. HP yang hilang bisa dicabut dari halaman Perangkat kapan saja.</p>
 
 <h2>Webhook dan notifikasi</h2>
+<p>Webhook adalah jalur keluar dari server ke sistem Anda, sehingga dua hal perlu dijaga: penerima harus yakin pesan benar-benar datang dari QRISTrack, dan server tidak boleh dipakai untuk mengakses jaringan internal Anda.</p>
 <ul>
 <li>Webhook ditandatangani dengan format Standard Webhooks. Selalu <a href="webhook.html#verifikasi-tanda-tangan">verifikasi tanda tangannya</a>.</li>
 <li>URL webhook dan notifikasi ke alamat privat dan loopback ditolak penjaga SSRF.</li>
@@ -60,9 +63,11 @@
 <tr><td>Gateway WooCommerce</td><td><code>qris_listener</code></td></tr>
 <tr><td>Header HMAC</td><td><code>X-KQ-*</code></td></tr>
 </table>
+<p>Nama-nama ini tidak memengaruhi keamanan. Mengubahnya justru akan memutus HP yang sudah ter-pairing dan integrasi yang sudah berjalan, karena itu semuanya dibiarkan seperti semula.</p>
 
 <h2>Melaporkan celah keamanan</h2>
 <p>Bila Anda menemukan celah keamanan, mohon jangan membukanya di issue publik. Hubungi pemelihara repositori secara pribadi lewat GitHub agar perbaikan bisa disiapkan lebih dulu.</p>
+<p>Sertakan langkah untuk memunculkan masalahnya, versi atau commit yang Anda pakai, dan dampak yang Anda perkirakan. Jangan sertakan API key, secret, atau data pembayaran asli di laporan.</p>
 
 </article>
 </main>

@@ -53,6 +53,7 @@ python3 test_e2e.py                              # uji end-to-end</code></pre>
 <p>Buka dashboard, lalu daftar akun merchant di <code>/register</code>. Akun pertama selalu boleh dibuat selama database masih kosong. Setelah itu pendaftaran tertutup otomatis karena <code>ALLOW_REGISTRATION</code> bawaannya <code>0</code>. Ubah menjadi <code>1</code> hanya bila Anda memang ingin pendaftaran terbuka untuk siapa pun.</p>
 
 <h2>Langkah awal di dashboard</h2>
+<p>Setelah login pertama kali, dashboard masih kosong. Empat langkah berikut menyiapkan semua yang dibutuhkan agar pembayaran bisa terdeteksi otomatis. Urutannya penting: tagihan butuh QRIS, dan deteksi butuh HP listener yang sudah terhubung.</p>
 <ol class="steps">
 <li><strong>QRIS</strong>Tambahkan payload QRIS statis Anda. Bisa ditempel sebagai teks atau dipindai dari gambar QR.</li>
 <li><strong>Perangkat</strong>Buat kode pairing dan masukkan di aplikasi QRISTrack. Panduannya ada di <a href="menghubungkan-hp.html">Menghubungkan HP</a>.</li>
@@ -68,6 +69,7 @@ python3 test_e2e.py                              # uji end-to-end</code></pre>
 <h2>Memastikan server sehat</h2>
 <p>Endpoint <code>GET /healthz</code> menjawab ok selama proses server hidup. Endpoint ini tidak menyentuh database, jadi untuk memastikan koneksi database tetap coba login ke dashboard.</p>
 <pre data-lang="bash"><code>curl https://qris.domainanda.id/healthz</code></pre>
+<p>Server yang sehat menjawab <code>{"ok": true}</code> dengan status 200. Endpoint ini juga cocok dipakai pemantau uptime atau pemeriksa kesehatan Docker, karena ringan dan tidak memerlukan login.</p>
 
 </article>
 </main>

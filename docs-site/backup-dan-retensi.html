@@ -33,11 +33,13 @@
 </div>
 
 <h3>Backup manual</h3>
+<p>Selain jadwal otomatis, Anda bisa membuat backup kapan saja, misalnya sebelum memperbarui server atau memindahkan data. Skrip yang sama juga menampilkan daftar backup yang ada dan memeriksa keutuhan satu berkas sebelum dipakai untuk restore.</p>
 <pre data-lang="bash"><code>python3 server/backup.py                 # buat backup sekarang
 python3 server/backup.py --list          # daftar backup
 python3 server/backup.py --verify FILE   # periksa satu berkas backup</code></pre>
 
 <h2>Restore</h2>
+<p>Restore mengembalikan database ke isi salah satu backup. Semua data yang masuk setelah backup itu dibuat akan hilang, jadi pilih salinan terbaru yang masih utuh dan periksa dulu dengan <code>--verify</code>.</p>
 <ol class="steps">
 <li><strong>Hentikan server</strong>Dengan Docker: <code>docker compose down</code>. HP listener menahan notifikasi di antreannya selama server mati.</li>
 <li><strong>Ganti berkas database</strong>Timpa <code>app.db</code> di volume dengan salinan backup. Hapus juga <code>app.db-wal</code> dan <code>app.db-shm</code> lama bila ada.</li>

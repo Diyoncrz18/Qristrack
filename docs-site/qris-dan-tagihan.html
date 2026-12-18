@@ -22,6 +22,7 @@
 <p>Satu akun bisa menyimpan lebih dari satu QRIS. Tagihan memakai QRIS aktif pertama, kecuali Anda memilih <code>qris_id</code> tertentu lewat API atau menyalakan rotasi.</p>
 <h3>Rotasi round-robin</h3>
 <p>Dengan strategi round-robin, tagihan digilir ke beberapa QRIS secara bergantian. Berguna untuk membagi beban atau batas transaksi harian antar-akun merchant.</p>
+<p>Setiap HP listener hanya membaca notifikasi dari aplikasi merchant yang terpasang di HP itu. Bila QRIS yang digilir berasal dari akun atau aplikasi berbeda, pastikan semua akun itu terpasang di HP yang terhubung, atau hubungkan satu HP untuk tiap akun.</p>
 
 <h2>Membuat tagihan</h2>
 <p>Tagihan bisa dibuat dari dashboard, dari <a href="rest-api.html">REST API</a>, dari SDK, atau dari asisten AI lewat <a href="sdk-dan-mcp.html#server-mcp">server MCP</a>. Setiap tagihan punya:</p>
@@ -63,6 +64,7 @@
 
 <h2>Analitik</h2>
 <p>Menu <b>Analitik</b> menampilkan grafik pendapatan 14 hari, konversi 30 hari, rata-rata transaksi, uptime HP listener, dan ekspor CSV.</p>
+<p>Konversi menunjukkan berapa banyak tagihan yang benar-benar dibayar dibanding yang kedaluwarsa atau dibatalkan, sedangkan uptime menunjukkan seberapa sering HP listener online. Bila konversi turun tajam bersamaan dengan uptime yang rendah, kemungkinan besar pembayaran masuk tetapi tidak terdeteksi karena HP sedang offline. Hanya tagihan live yang dihitung; pembayaran mode uji tidak ikut menggelembungkan angka.</p>
 
 </article>
 </main>

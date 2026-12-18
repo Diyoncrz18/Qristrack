@@ -35,6 +35,7 @@
 </div>
 
 <h2>Backup otomatis</h2>
+<p>Dalam mode SQLite, server membuat salinan database secara berkala tanpa perlu dihentikan. Tiga variabel ini mengatur seberapa sering backup dibuat, berapa banyak yang disimpan, dan di mana letaknya. Cara kerja dan cara restore-nya dijelaskan di <a href="backup-dan-retensi.html">Backup dan Retensi</a>.</p>
 <table>
 <tr><th>Variabel</th><th>Bawaan</th><th>Fungsi</th></tr>
 <tr><td><code>BACKUP_INTERVAL_HOURS</code></td><td><code>24</code></td><td>Jarak antar-backup SQLite. <code>0</code> mematikan backup otomatis.</td></tr>
@@ -69,7 +70,7 @@
 </div>
 
 <h2>Pengaturan di dashboard</h2>
-<p>Sebagian konfigurasi diatur per akun merchant dari menu <b>Pengaturan</b>, bukan lewat variabel lingkungan:</p>
+<p>Variabel lingkungan di atas berlaku untuk seluruh server dan hanya bisa diubah oleh pengelola server. Sebaliknya, pengaturan berikut diatur per akun merchant dari menu <b>Pengaturan</b>, berlaku langsung tanpa restart, dan tiap merchant bisa punya nilai sendiri:</p>
 <ul>
 <li><b>Webhook</b>: sampai 5 endpoint per akun, masing-masing dengan secret dan filter event sendiri.</li>
 <li><b>API key</b>: kunci live dan kunci mode uji untuk POS atau website.</li>

@@ -29,6 +29,7 @@ Authorization: Bearer qris_…</code></pre>
 <p>API key bisa diberi scope sesuai kebutuhan. Kunci berawalan <code>qris_test_…</code> bekerja dalam <a href="#mode-uji">mode uji</a>. Batas request 120 per menit per kunci; header <code>RateLimit-Limit</code> dan <code>RateLimit-Remaining</code> menunjukkan sisanya, dan request yang melewati batas dijawab <code>429</code>.</p>
 
 <h2>Membuat tagihan</h2>
+<p>Ini panggilan yang paling sering dipakai: setiap kali pelanggan akan membayar, sistem Anda membuat satu tagihan. Kirim nominal asli; server menambahkan kode unik dan mengembalikan nominal yang harus dibayar di field <code>payable</code>. Sertakan header <code>Idempotency-Key</code> agar request yang diulang karena jaringan putus tidak membuat tagihan ganda.</p>
 <pre data-lang="bash"><code>curl -X POST https://server-anda/api/v2/invoices \
   -H "X-API-Key: qris_…" \
   -H "Content-Type: application/json" \
@@ -49,6 +50,7 @@ Authorization: Bearer qris_…</code></pre>
 <p>Tampilkan QR dari <code>qr_string</code> di aplikasi Anda, atau arahkan pelanggan ke <code>pay_url</code>.</p>
 
 <h3>Isi request</h3>
+<p>Hanya <code>amount</code> yang wajib. Field lain bersifat opsional dan berguna untuk menghubungkan tagihan dengan order di sistem Anda, mengatur masa berlaku, atau menolak tagihan sejak awal bila pembayaran tidak akan bisa terdeteksi.</p>
 <table>
 <tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr>
 <tr><td><code>amount</code></td><td>integer, wajib</td><td>Nominal dalam rupiah, tanpa kode unik.</td></tr>
@@ -61,6 +63,7 @@ Authorization: Bearer qris_…</code></pre>
 </table>
 
 <h2>Membaca dan membatalkan</h2>
+<p>Setelah tagihan dibuat, Anda bisa membaca statusnya kapan saja atau membatalkannya bila pelanggan tidak jadi membayar. Untuk mengetahui pembayaran secepatnya, pakai <a href="webhook.html">webhook</a> atau Events API daripada mengecek berulang kali. Bila tetap perlu mengecek, kirim header <code>If-None-Match</code> agar server cukup menjawab <code>304</code> selama tagihan belum berubah.</p>
 <pre data-lang="bash"><code># daftar tagihan, terbaru dulu
 curl "https://server-anda/api/v2/invoices?limit=20&amp;status=pending" -H "X-API-Key: qris_…"
 
@@ -93,6 +96,7 @@ curl -X POST https://server-anda/api/v2/invoices/&lt;id&gt;/cancel -H "X-API-Key
 <pre data-lang="bash"><code>curl -X POST https://server-anda/api/v2/invoices/&lt;id&gt;/simulate -H "X-API-Key: qris_test_…"</code></pre>
 
 <h2>Endpoint lain</h2>
+<p>Selain tagihan, API v2 menyediakan beberapa endpoint baca. Contohnya untuk menampilkan pilihan akun QRIS di aplikasi kasir, atau memastikan ada HP listener yang online sebelum menerima pembayaran.</p>
 <table>
 <tr><th>Endpoint</th><th>Fungsi</th></tr>
 <tr><td><code>GET /api/v2/qris</code></td><td>Daftar akun QRIS merchant.</td></tr>
@@ -101,7 +105,7 @@ curl -X POST https://server-anda/api/v2/invoices/&lt;id&gt;/cancel -H "X-API-Key
 </table>
 
 <h2>API v1 (lama)</h2>
-<p>API v1 tetap tersedia untuk integrasi lama, tetapi integrasi baru sebaiknya memakai v2.</p>
+<p>API v1 tetap tersedia untuk integrasi lama, tetapi integrasi baru sebaiknya memakai v2. Perbedaan yang paling terasa: jawaban v1 dibungkus dalam objek <code>payment</code> dengan nama field camelCase, dan error dikembalikan sebagai JSON sederhana <code>{"code", "message"}</code>, bukan problem+json.</p>
 <pre data-lang="bash"><code>curl -X POST https://server-anda/api/v1/invoices \
   -H "X-API-Key: qris_…" -H "Content-Type: application/json" \
   -d '{"amount": 50000, "description": "Order #123"}'
