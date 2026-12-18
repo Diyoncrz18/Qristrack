@@ -111,6 +111,23 @@ def _rate_limited(key: str) -> bool:
 KNOWN_WEBHOOK_EVENTS = ("payment.paid", "payment.expired", "payment.cancelled",
                         "payment.unmatched", "device.online", "device.offline")
 
+INVOICES_PER_PAGE = 25
+INVOICE_STATUSES = ("pending", "paid", "expired", "cancelled")
+
+
+def invoice_list_params(query: str) -> tuple[str | None, int]:
+    """Baca ?status= dan ?page= daftar tagihan; nilai tak valid jadi default."""
+    qs = parse_qs(query)
+    status = (qs.get("status") or [None])[0]
+    if status not in INVOICE_STATUSES:
+        status = None
+    try:
+        page = int((qs.get("page") or ["1"])[0])
+    except ValueError:
+        page = 1
+    # Batas atas mencegah OverflowError saat OFFSET diikat ke SQLite.
+    return status, page if 1 <= page <= 10_000 else 1
+
 # Flash sekali-tampil untuk halaman Pengaturan (pola PRG): POST menyimpan
 # pesan/secret baru di sini lalu redirect; GET berikutnya mengambilnya
 # sekali. Secret tidak pernah lewat URL.
@@ -1671,14 +1688,29 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, tpl.dashboard_page(session, stats, invoices, events))
 
         if path == "/invoices" and method == "GET":
+            query = urlparse(self.path).query
+            status, page = invoice_list_params(query)
+            where, args = "merchant_id=?", [mid]
+            if status:
+                where += " AND status=?"
+                args.append(status)
             rows = c.execute(
-                "SELECT * FROM invoices WHERE merchant_id=? ORDER BY created_at "
-                "DESC LIMIT 100", (mid,)).fetchall()
-            if parse_qs(urlparse(self.path).query).get("format") == ["json"]:
+                f"SELECT * FROM invoices WHERE {where} ORDER BY created_at DESC, "
+                "id DESC LIMIT ? OFFSET ?",
+                (*args, INVOICES_PER_PAGE + 1,
+                 (page - 1) * INVOICES_PER_PAGE)).fetchall()
+            has_next = len(rows) > INVOICES_PER_PAGE
+            rows = rows[:INVOICES_PER_PAGE]
+            if parse_qs(query).get("format") == ["json"]:
                 return self._json(200, {"invoices": [
                     {"id": r["id"], "status": r["status"], "paid_at": r["paid_at"]}
-                    for r in rows]})
-            return self._html(200, tpl.invoices_page(session, rows))
+                    for r in rows], "has_next": has_next})
+            counts = {r["status"]: r["n"] for r in c.execute(
+                "SELECT status, COUNT(*) AS n FROM invoices WHERE merchant_id=? "
+                "GROUP BY status", (mid,)).fetchall()}
+            return self._html(200, tpl.invoices_page(
+                session, rows, status=status, page=page, has_next=has_next,
+                counts=counts))
 
         if path == "/invoices/export.csv" and method == "GET":
             import csv as _csv

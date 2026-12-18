@@ -1530,7 +1530,9 @@ aria-valuemax="100" aria-label="Kemajuan Quickstart"><i style="width:{pct}%"></i
         + _poll_script({i["id"]: i["status"] for i in invoices}, "/invoices?format=json"))
 
 
-def invoices_page(session, invoices: list) -> str:
+def invoices_page(session, invoices: list, status: str | None = None,
+                  page: int = 1, has_next: bool = False,
+                  counts: dict | None = None) -> str:
     rows = "".join(
         f"<tr><td><a href='/invoices/{i['id']}'>{esc(i['description'] or i['id'][:8])}</a></td>"
         f"<td>{rp(i['amount'])}</td><td>+{i['unique_code']}</td><td>{rp(i['payable'])}</td>"

@@ -1436,6 +1436,41 @@ try:
     else:
         print("LEWATI blok SQLite sementara (migrasi, retensi, backup) (mode postgres)")
 
+    # --- Daftar tagihan: filter status dan paginasi ---
+    _mid_hal = testdb.query("SELECT merchant_id FROM invoices WHERE id=?",
+                            (invoice["id"],))[0]["merchant_id"]
+    _now_hal = int(time.time() * 1000)
+    for _i in range(30):
+        testdb.execute(
+            "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable,"
+            " description, status, created_at, expires_at, livemode)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (f"inv-hal-{_i:02d}", _mid_hal, 990000, _i + 1, 990001 + _i,
+             f"Halaman uji {_i}", "cancelled",
+             _now_hal - (_i + 1) * 60000, _now_hal - (_i + 1) * 60000, 1))
+    _u = "/invoices?format=json"
+    _s, _b = req("GET", _u)
+    d1 = json.loads(_b)
+    _s, _b = req("GET", _u + "&page=2")
+    d2 = json.loads(_b)
+    _s, _b = req("GET", _u + "&status=cancelled")
+    dc = json.loads(_b)
+    _s, _b = req("GET", _u + "&status=bukan")
+    dx = json.loads(_b)
+    st_big, _b = req("GET", _u + "&page=99999999999999999999")
+    dbig = json.loads(_b)
+    st_abc, _b = req("GET", _u + "&page=abc")
+    dabc = json.loads(_b)
+    check("tagihan: halaman 1 berisi 25", len(d1["invoices"]) == 25 and d1["has_next"] is True)
+    check("tagihan: halaman 2 tidak tumpang tindih",
+          not {x["id"] for x in d1["invoices"]} & {x["id"] for x in d2["invoices"]})
+    check("tagihan: filter status cancelled",
+          len(dc["invoices"]) == 25 and all(x["status"] == "cancelled" for x in dc["invoices"]))
+    check("tagihan: status tak dikenal = semua", len(dx["invoices"]) == 25)
+    check("tagihan: page raksasa tidak 500", st_big == 200 and len(dbig["invoices"]) == 25)
+    check("tagihan: page bukan angka = halaman 1",
+          st_abc == 200 and [x["id"] for x in dabc["invoices"]] == [x["id"] for x in d1["invoices"]])
+
     print(f"\nSemua {len(PASS)} pemeriksaan lolos.")
 finally:
     proc.terminate()
