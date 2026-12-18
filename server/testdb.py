@@ -4,8 +4,13 @@ bermode SQLite; hanya server yang diuji yang memakai DATABASE_URL."""
 from __future__ import annotations
 
 import os
+import shlex
+import shutil
 import sqlite3
 import subprocess
+import sys
+import time
+import urllib.request
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
 BACKEND = "postgres" if URL else "sqlite"
@@ -19,13 +24,59 @@ def server_env(port: int, suite: str, db_file: str) -> dict:
     SUITE, DB_FILE = suite, db_file
     env = dict(os.environ, PORT=str(port), HOST="127.0.0.1",
                ALLOW_REGISTRATION="1", ALLOW_LOCAL_WEBHOOKS="1",
-               BACKUP_INTERVAL_HOURS="0")
+               BACKUP_INTERVAL_HOURS="0",
+               HOSTNAME="127.0.0.1")  # dibaca server.js standalone Next.js
     if BACKEND == "postgres":
         env.update(DATABASE_URL=URL, DB_SCHEMA=f"test_{suite}")
     else:
         env.pop("DATABASE_URL", None)
         env["DB_PATH"] = db_file
     return env
+
+
+def server_cmd() -> list[str]:
+    """Perintah server: python main.py, atau QT_SERVER_CMD (mis. node untuk Next.js)."""
+    raw = os.environ.get("QT_SERVER_CMD", "")
+    if not raw:
+        return [sys.executable, "main.py"]
+    parts = shlex.split(raw, posix=True)
+    exe = shutil.which(parts[0])  # node menjadi node.exe di Windows
+    if not exe:
+        raise SystemExit(f"perintah server tidak ditemukan: {parts[0]}")
+    return [exe] + parts[1:]
+
+
+def server_cwd() -> str:
+    rel = os.environ.get("QT_SERVER_CWD", "")
+    return os.path.abspath(os.path.join(_HERE, rel)) if rel else _HERE
+
+
+def launch(port: int, suite: str, db_file: str = "") -> subprocess.Popen:
+    """Jalankan server uji. Server selain Python butuh Postgres; skema dibuat
+    Python (db.init) karena server lain tidak menjalankan DDL."""
+    other = bool(os.environ.get("QT_SERVER_CMD", ""))
+    if other and BACKEND != "postgres":
+        raise SystemExit("QT_SERVER_CMD butuh TEST_DATABASE_URL")
+    env = server_env(port, suite, db_file)
+    if other:
+        subprocess.run([sys.executable, "-c", "import db; db.init()"],
+                       cwd=_HERE, env=env, check=True)
+    return subprocess.Popen(server_cmd(), cwd=server_cwd(), env=env,
+                            stdout=server_out(suite), stderr=subprocess.STDOUT)
+
+
+def wait_ready(base: str, proc: subprocess.Popen, timeout: float = 90.0) -> None:
+    """Tunggu GET /healthz 200; gagal bila proses mati atau waktu habis."""
+    end = time.time() + timeout
+    while proc.poll() is None and time.time() < end:
+        try:
+            with urllib.request.urlopen(base + "/healthz", timeout=1) as r:
+                if r.status == 200:
+                    return
+        except OSError:
+            pass
+        time.sleep(0.3)
+    raise SystemExit(f"server tidak siap: lihat test_{SUITE}.pg.log")
 
 
 def server_out(suite: str):
