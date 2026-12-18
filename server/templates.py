@@ -641,10 +641,6 @@ html.norise main .card,html.norise main .hero,html.norise main .qs-step{animatio
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 html[data-theme="dark"] .auth-grain{mix-blend-mode:soft-light}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) .auth-grain{mix-blend-mode:soft-light}}
-.auth-brand{position:absolute;z-index:1;left:20px;top:20px;display:inline-flex;align-items:center;
-  gap:10px;padding:5px 14px 5px 5px;border-radius:999px;background:var(--surface);
-  border:1px solid var(--line);color:var(--ink);font-weight:600;letter-spacing:-.02em;
-  text-decoration:none}
 .auth-quote{position:absolute;z-index:1;left:28px;right:28px;bottom:28px;max-width:24rem}
 .auth-quote p{margin:0;font-size:28px;font-weight:500;line-height:1.12;letter-spacing:-.035em;
   text-wrap:balance}
@@ -1488,8 +1484,6 @@ def _auth_page(title: str, heading: str, lede: str, body: str, description: str)
         f"<div class='auth-sheet s2' aria-hidden='true'></div>"
         f"<div class='auth-paper'><canvas id='smoke' aria-hidden='true'></canvas>"
         f"<div class='auth-grain' aria-hidden='true'></div>"
-        f"<a class='auth-brand auth-rise' href='/' aria-label='QRISTrack, ke beranda'>"
-        f"<span class='logo-tile'>{_logo_svg()}</span>QRISTrack</a>"
         f"<div class='auth-quote auth-rise' style='--i:1'>"
         f"<p>Pembayaran masuk, tagihan lunas sendiri.</p>"
         f"<small>Verifikasi QRIS statis dari notifikasi HP toko, tanpa biaya per transaksi.</small>"
