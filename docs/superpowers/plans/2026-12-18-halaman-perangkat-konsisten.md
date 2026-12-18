@@ -17,7 +17,7 @@
 
 ## Global Constraints
 
-- Bahasa UI Indonesia. Jangan pernah memakai em dash (U+2014) di kode, teks UI, komentar, commit, atau deskripsi PR. Tanda pisah panjang lama di judul aplikasi (mis. "Perangkat — QRISTrack") bukan bagian tugas ini; biarkan.
+- Bahasa UI Indonesia. Jangan pernah memakai em dash (U+2014) di kode, teks UI, komentar, commit, atau deskripsi PR. Tanda pisah panjang lama di judul tab aplikasi bukan bagian tugas ini; biarkan.
 - File `server/templates.py` dan `server/test_e2e.py` memakai akhir baris CRLF. Pertahankan.
 - Pakai komponen yang sudah ada: `.card`, `.card-h`, `.card-sub`, `.badge` (kelas `online`, `offline`), `.btn`, `.ghost`, `.sub`, `.muted`, `_empty_state()`. Jangan menambah dependensi.
 - CSS baru hanya di blok `/* --- halaman Perangkat --- */` (sekitar baris 372 sampai 410).
