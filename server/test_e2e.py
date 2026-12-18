@@ -1501,9 +1501,22 @@ try:
     check("tagihan: polling mengabaikan respons tanpa daftar", "miss&&d.invoices&&" in h_c1)
     _st99, h_99 = req("GET", "/invoices?status=cancelled&page=99")
     check("tagihan: halaman lewat akhir menampilkan kosong",
-          _st99 == 200 and "Halaman ini kosong" in h_99 and "href='/invoices?status=cancelled'" in h_99)
+          _st99 == 200 and "Halaman ini kosong" in h_99
+          and "href='/invoices?status=cancelled'>Kembali ke halaman 1" in h_99)
     # Penanda menu aktif hanya untuk navigasi aplikasi, bukan tab di dalam <main>.
     check("tagihan: penanda menu melewati tab konten", "a.closest('main')" in h_c1)
+    check("tagihan: deskripsi lengkap di title tautan", "title='&lt;b&gt;tebal&lt;/b&gt;'" in h_c1)
+    check("tagihan: penanda Uji di baris tanggal", "<span class='sub'><span class='badge'>Uji</span>" in h_c1)
+
+    import templates as _tpl_tgl  # noqa: E402
+    from datetime import datetime as _dt
+    _ms_lama = int(_dt(2020, 12, 18, 12, 0, tzinfo=_tpl_tgl.WIB).timestamp() * 1000)
+    _kini = _dt.now(_tpl_tgl.WIB)
+    check("tanggal: nama bulan berbahasa Indonesia", _tpl_tgl.ts(_ms_lama) == "18 Des 2020 12:00")
+    check("tanggal ringkas: tahun lain tetap bertahun", _tpl_tgl._ts_short(_ms_lama) == "18 Des 2020 12:00")
+    check("tanggal ringkas: tahun berjalan tanpa tahun",
+          str(_kini.year) not in _tpl_tgl._ts_short(int(_kini.timestamp() * 1000)))
+    check("tanggal ringkas: kosong jadi tanda strip", _tpl_tgl._ts_short(None) == "-")
 
     print(f"\nSemua {len(PASS)} pemeriksaan lolos.")
 finally:

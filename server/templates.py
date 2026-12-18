@@ -305,9 +305,23 @@ details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
 .card-h-actions{display:flex;gap:8px}
 .filter .count{font-size:12px;color:var(--ink-2);margin-left:4px}
 .pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
-.inv-card td a{overflow-wrap:anywhere}
-@media (max-width:720px){.inv-card table{min-width:0}}
-@media (min-width:721px){.inv-card td.num .sub{white-space:nowrap}}
+.inv-card td a{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.inv-card .sub .badge{height:18px;padding:0 7px;font-size:11px;margin-right:6px;vertical-align:1px}
+@media (min-width:721px){.inv-card td+td .sub{white-space:nowrap}}
+/* Lebar sempit: tiap tagihan jadi dua kolom bertumpuk, status di baris bawah. */
+@media (max-width:720px){
+  .inv-card table{min-width:0}
+  .inv-card table,.inv-card tbody{display:block}
+  .inv-card tr:first-child{display:none}
+  .inv-card tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;
+    padding:14px 0;border-bottom:1px solid var(--line)}
+  .inv-card tr:last-child{border-bottom:0}
+  .inv-card td{display:block;padding:0;border:0}
+  .inv-card td.num .sub{white-space:nowrap}
+  .inv-card td:last-child{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;
+    gap:4px 8px;margin-top:8px}
+}
 @media (max-width:560px){
   .inv-card .card-h{flex-wrap:wrap}
   .card-h-actions{flex-basis:100%}
@@ -582,10 +596,25 @@ def rp(amount) -> str:
     return "Rp" + f"{int(amount):,}".replace(",", ".")
 
 
+_BULAN = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+
+
 def ts(ms) -> str:
+    # Nama bulan sendiri: %b ikut locale sistem dan menghasilkan bahasa Inggris.
     if not ms:
         return "-"
-    return datetime.fromtimestamp(ms / 1000, WIB).strftime("%d %b %Y %H:%M")
+    d = datetime.fromtimestamp(ms / 1000, WIB)
+    return f"{d.day:02d} {_BULAN[d.month - 1]} {d.year} {d:%H:%M}"
+
+
+def _ts_short(ms) -> str:
+    """Seperti ts(), tetapi tanpa tahun bila sama dengan tahun berjalan."""
+    if not ms:
+        return "-"
+    d = datetime.fromtimestamp(ms / 1000, WIB)
+    if d.year != datetime.now(WIB).year:
+        return ts(ms)
+    return f"{d.day:02d} {_BULAN[d.month - 1]} {d:%H:%M}"
 
 
 def _now_ms() -> int:
@@ -1555,12 +1584,13 @@ def _invoice_row(i) -> str:
     st = i["status"]
     note = ""
     if st == "pending":
-        note = f"<span class='sub'>Berlaku sampai {ts(i['expires_at'])}</span>"
+        note = f"<span class='sub'>Berlaku sampai {_ts_short(i['expires_at'])}</span>"
     elif st == "paid" and i["paid_at"]:
-        note = f"<span class='sub'>Dibayar {ts(i['paid_at'])}</span>"
-    test = "" if i["livemode"] else " <span class='badge'>Uji</span>"
-    return (f"<tr><td><a href='/invoices/{i['id']}'>{esc(i['description'] or i['id'][:8])}</a>{test}"
-            f"<span class='sub'>{ts(i['created_at'])}</span></td>"
+        note = f"<span class='sub'>Dibayar {_ts_short(i['paid_at'])}</span>"
+    test = "" if i["livemode"] else "<span class='badge'>Uji</span>"
+    label = esc(i["description"] or i["id"][:8])
+    return (f"<tr><td><a href='/invoices/{i['id']}' title='{label}'>{label}</a>"
+            f"<span class='sub'>{test}{_ts_short(i['created_at'])}</span></td>"
             f"<td class='num'>{rp(i['payable'])}"
             f"<span class='sub'>{rp(i['amount'])} + kode {i['unique_code']}</span></td>"
             f"<td>{status_badge(st)}{note}</td></tr>")
