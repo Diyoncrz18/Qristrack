@@ -19,19 +19,18 @@ async function readBody(req: Request, method: string): Promise<Uint8Array> {
   return length ? new Uint8Array(await req.arrayBuffer()) : new Uint8Array();
 }
 
-// Port server/http_app.py:757-783. Tiga withDb = titik commit sama dengan Python.
+// Port server/http_app.py:757-783. Empat withDb, tidak pernah dua kunci baris HP
+// tanpa urutan id: auth (commit seen_signatures), last_seen_at, refresh status, cabang rute.
 async function handleListener(req: Request, method: "GET" | "POST"): Promise<Response> {
   try {
     const raw = await readBody(req, method);
     const path = new URL(req.url).pathname;
     const device = await withDb((tx) => authDevice(tx, req.headers, method, path, raw));
-    await withDb(async (tx) => {
-      await tx`UPDATE devices SET last_seen_at = ${nowMs()} WHERE id = ${device.id}`;
-      await refreshDeviceStates(tx, device.merchant_id);
-    });
+    await withDb((tx) => tx`UPDATE devices SET last_seen_at = ${nowMs()} WHERE id = ${device.id}`);
+    await withDb((tx) => refreshDeviceStates(tx, device.merchant_id));
     if (path === "/v1/listener/heartbeat" && method === "POST") {
       // Sama dengan raw.decode("utf-8", "replace")[:2000]: hitung code point.
-      const text = Array.from(new TextDecoder().decode(raw)).slice(0, 2000).join("");
+      const text = Array.from(new TextDecoder("utf-8", { ignoreBOM: true }).decode(raw)).slice(0, 2000).join("");
       return await withDb(async (tx) => {
         await tx`UPDATE devices SET last_heartbeat = ${text} WHERE id = ${device.id}`;
         return json(200, { config: await merchantConfig(tx, device.merchant_id), sleeping: false });

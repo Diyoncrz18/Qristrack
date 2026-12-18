@@ -119,6 +119,17 @@ describe("authDevice", () => {
     await fail(run(mk().tx, hdr(NOW_S, good(NOW_S)), new Uint8Array([0xff, 0xfe])), 401, "signature_invalid");
   });
 
+  it("body ber-BOM dipertahankan: tanda tangan atas teks dengan BOM lolos", async () => {
+    const bomBody = new Uint8Array([0xef, 0xbb, 0xbf, ...body]);
+    await expect(run(mk().tx, hdr(NOW_S, good(NOW_S, "\uFEFF" + '{"a":1}')), bomBody)).resolves.toBeTruthy();
+    await fail(run(mk().tx, hdr(NOW_S, good(NOW_S)), bomBody), 401, "signature_invalid");
+  });
+
+  it("urutan: jendela waktu dicek sebelum dekode UTF-8 (security.py:142-150)", async () => {
+    const ts = NOW_S - 400;
+    await fail(run(mk().tx, hdr(ts, "x"), new Uint8Array([0xff])), 401, "signature_invalid", "timestamp di luar jendela 300 detik");
+  });
+
   it("tanda tangan salah, beda panjang, non-ASCII, kosong: 401 tanpa INSERT", async () => {
     for (const sig of [good(NOW_S).replace(/.$/, "0x").slice(0, 64), "abc", "é".repeat(64), ""]) {
       const { tx, inserts } = mk();

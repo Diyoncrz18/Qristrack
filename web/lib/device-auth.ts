@@ -47,7 +47,7 @@ export async function authDevice(
   }
   let bodyText: string;
   try {
-    bodyText = new TextDecoder("utf-8", { fatal: true }).decode(rawBody);
+    bodyText = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(rawBody);
   } catch {
     throw new ApiError(401, "signature_invalid");
   }

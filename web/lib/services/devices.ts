@@ -46,7 +46,7 @@ export async function merchantConfig(tx: Tx, merchantId: string): Promise<Mercha
 // server/services.py:233-248 (device_online di 226-230)
 export async function refreshDeviceStates(tx: Tx, merchantId: string): Promise<void> {
   const rows = await tx`SELECT id, name, last_seen_at, online_state FROM devices
-    WHERE merchant_id=${merchantId} AND revoked=0`;
+    WHERE merchant_id=${merchantId} AND revoked=0 ORDER BY id`;
   for (const row of rows) {
     const seen = row.last_seen_at as number | null;
     const online = seen && seen >= nowMs() - DEVICE_ONLINE_WINDOW_S * 1000 ? 1 : 0;
