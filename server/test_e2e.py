@@ -1471,6 +1471,25 @@ try:
     check("tagihan: page bukan angka = halaman 1",
           st_abc == 200 and [x["id"] for x in dabc["invoices"]] == [x["id"] for x in d1["invoices"]])
 
+    testdb.execute("UPDATE invoices SET livemode=0 WHERE id='inv-hal-00'")
+    testdb.execute("UPDATE invoices SET description='<b>tebal</b>' WHERE id='inv-hal-01'")
+    testdb.execute(
+        "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable,"
+        " description, status, created_at, expires_at, paid_at, livemode)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        ("inv-hal-lunas", _mid_hal, 990000, 999, 990999, "Halaman uji lunas",
+         "paid", _now_hal, _now_hal + 60000, None, 1))
+    _, h_all = req("GET", "/invoices")
+    _, h_c1 = req("GET", "/invoices?status=cancelled")
+    _, h_paid = req("GET", "/invoices?status=paid")
+    check("tagihan: tab Semua aktif", 'href=\'/invoices\' aria-current="page"' in h_all)
+    check("tagihan: tombol unduh CSV", "/invoices/export.csv" in h_all)
+    check("tagihan: tautan halaman berikut membawa filter", "/invoices?status=cancelled&amp;page=2" in h_c1)
+    check("tagihan: penanda mode uji", ">Uji</span>" in h_c1)
+    check("tagihan: deskripsi di-escape", "&lt;b&gt;tebal" in h_c1 and "<b>tebal" not in h_c1)
+    check("tagihan: lunas tanpa paid_at", "Halaman uji lunas" in h_paid and "Dibayar None" not in h_paid)
+    check("tagihan: polling membawa filter", "format=json&status=cancelled" in h_c1)
+
     print(f"\nSemua {len(PASS)} pemeriksaan lolos.")
 finally:
     proc.terminate()
