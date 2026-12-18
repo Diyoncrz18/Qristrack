@@ -10,51 +10,55 @@ from datetime import datetime, timezone, timedelta
 WIB = timezone(timedelta(hours=7))
 
 CSS = """
-/* Warna standar keterlihatan tinggi: putih, hitam, abu, biru.
+/* Gaya netral monokrom (konsep Everwyn): kanvas abu terang, panel dan kartu
+   putih berbingkai tipis, aksi utama hitam, status berwarna lembut.
    Kontras WCAG AA untuk mode terang dan gelap. */
 :root{
-  --bg:#f8f9fa; --surface:#ffffff; --surface-2:#f1f3f5;
-  --ink:#111827; --ink-2:#4b5563; --line:#d1d5db;
-  --brand:#1d4ed8; --brand-2:#2563eb; --brand-ink:#ffffff;
-  --accent:#15803d; --accent-bg:#dcfce7;
-  --warn-bg:#fef3c7; --warn-ink:#92400e;
-  --bad:#b91c1c; --bad-bg:#fee2e2; --bad-ink:#991b1b; --danger-ink:#ffffff;
-  --ok:#15803d; --ok-bg:#dcfce7; --ok-ink:#166534;
-  --brand-soft:rgba(29,78,216,.08);
-  --radius:8px; --radius-s:5px;
-  --shadow:0 1px 2px rgba(17,24,39,.06),0 6px 18px rgba(17,24,39,.06);
-  --shadow-lift:0 2px 4px rgba(17,24,39,.08),0 12px 28px rgba(17,24,39,.12);
-  --focus:#1d4ed8;
+  --bg:#fafafa; --surface:#ffffff; --surface-2:#f5f5f5;
+  --ink:#0a0a0a; --ink-2:#737373; --line:#e5e5e5;
+  --brand:#171717; --brand-2:#2e2e2e; --brand-ink:#fafafa;
+  --accent:#16a34a; --accent-bg:rgba(22,163,74,.1); --logo-acc:#4ade80;
+  --warn-bg:rgba(234,88,12,.1); --warn-ink:#c2410c;
+  --bad:#dc2626; --bad-bg:rgba(225,29,72,.1); --bad-ink:#be123c; --danger-ink:#ffffff;
+  --ok:#16a34a; --ok-bg:rgba(22,163,74,.1); --ok-ink:#15803d;
+  --brand-soft:rgba(10,10,10,.06);
+  --radius:14px; --radius-s:8px;
+  --shadow:0 4px 16px rgba(10,10,10,.08);
+  --shadow-lift:0 8px 24px rgba(10,10,10,.12);
+  --focus:#0a0a0a;
   --ease:cubic-bezier(.2,.7,.3,1);
-  --font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
-html[data-theme="dark"]{ --bg:#0f1115; --surface:#1a1d23; --surface-2:#24272f;
-    --ink:#f9fafb; --ink-2:#a7b0bc; --line:#3a3f4a;
-    --brand:#60a5fa; --brand-2:#93c5fd; --brand-ink:#0b1220;
-    --accent:#4ade80; --accent-bg:#14532d;
-    --warn-bg:#453a10; --warn-ink:#fcd34d;
-    --bad:#f87171; --bad-bg:#450a0a; --bad-ink:#fca5a5; --danger-ink:#450a0a;
-    --ok:#4ade80; --ok-bg:#14532d; --ok-ink:#86efac;
-    --brand-soft:rgba(96,165,250,.12);
-    --focus:#93c5fd; }
+html[data-theme="dark"]{ --bg:#171717; --surface:#0a0a0a; --surface-2:#262626;
+    --ink:#fafafa; --ink-2:#a1a1a1; --line:#2a2a2a;
+    --brand:#e5e5e5; --brand-2:#d4d4d4; --brand-ink:#171717;
+    --accent:#4ade80; --accent-bg:rgba(74,222,128,.12); --logo-acc:#16a34a;
+    --warn-bg:rgba(251,146,60,.12); --warn-ink:#fb923c;
+    --bad:#f87171; --bad-bg:rgba(251,113,133,.12); --bad-ink:#fb7185; --danger-ink:#1f0a0a;
+    --ok:#4ade80; --ok-bg:rgba(74,222,128,.12); --ok-ink:#4ade80;
+    --brand-soft:rgba(250,250,250,.08);
+    --shadow:0 4px 16px rgba(0,0,0,.5); --shadow-lift:0 8px 24px rgba(0,0,0,.6);
+    --focus:#fafafa; }
 @media (prefers-color-scheme:dark){
-  html:not([data-theme="light"]):not([data-theme="dark"]){ --bg:#0f1115; --surface:#1a1d23; --surface-2:#24272f;
-    --ink:#f9fafb; --ink-2:#a7b0bc; --line:#3a3f4a;
-    --brand:#60a5fa; --brand-2:#93c5fd; --brand-ink:#0b1220;
-    --accent:#4ade80; --accent-bg:#14532d;
-    --warn-bg:#453a10; --warn-ink:#fcd34d;
-    --bad:#f87171; --bad-bg:#450a0a; --bad-ink:#fca5a5; --danger-ink:#450a0a;
-    --ok:#4ade80; --ok-bg:#14532d; --ok-ink:#86efac;
-    --brand-soft:rgba(96,165,250,.12);
-    --focus:#93c5fd; }
+  html:not([data-theme="light"]):not([data-theme="dark"]){ --bg:#171717; --surface:#0a0a0a; --surface-2:#262626;
+    --ink:#fafafa; --ink-2:#a1a1a1; --line:#2a2a2a;
+    --brand:#e5e5e5; --brand-2:#d4d4d4; --brand-ink:#171717;
+    --accent:#4ade80; --accent-bg:rgba(74,222,128,.12); --logo-acc:#16a34a;
+    --warn-bg:rgba(251,146,60,.12); --warn-ink:#fb923c;
+    --bad:#f87171; --bad-bg:rgba(251,113,133,.12); --bad-ink:#fb7185; --danger-ink:#1f0a0a;
+    --ok:#4ade80; --ok-bg:rgba(74,222,128,.12); --ok-ink:#4ade80;
+    --brand-soft:rgba(250,250,250,.08);
+    --shadow:0 4px 16px rgba(0,0,0,.5); --shadow-lift:0 8px 24px rgba(0,0,0,.6);
+    --focus:#fafafa; }
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  margin:0;color:var(--ink);line-height:1.6;font-size:16px;background-color:var(--bg)}
-a{color:var(--brand-2)}
-a:hover{text-decoration:underline}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:2px}
+body{font-family:var(--font);margin:0;color:var(--ink);line-height:1.55;font-size:15px;
+  background-color:var(--bg);-webkit-font-smoothing:antialiased}
+body.app{font-size:14px}
+a{color:var(--ink);text-decoration-color:var(--ink-2);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pair-panel{border:1px solid var(--line);border-radius:var(--radius);padding:18px;
   background:var(--surface-2);margin:12px 0;text-align:center}
@@ -67,191 +71,336 @@ a:hover{text-decoration:underline}
 .pair-wait{margin-top:12px;font-weight:600}
 .pair-steps{color:var(--ink-2);font-size:14px;margin-top:8px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
-  border-top-color:var(--brand);border-radius:50%;vertical-align:-2px;
+  border-top-color:var(--ink);border-radius:50%;vertical-align:-2px;
   animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;
-  width:44px;height:44px;padding:0;border-radius:var(--radius-s)}
+  width:40px;height:40px;padding:0;border-radius:var(--radius-s)}
 .icon-btn svg{margin:0}
-header nav a.btn-link{background:var(--brand);color:var(--brand-ink);font-weight:600}
-header nav a.btn-link:hover{background:var(--brand);color:var(--brand-ink);opacity:.9}
-.hero{text-align:center;padding:48px 16px 32px}
-.hero h2{font-size:34px;line-height:1.2;margin:0 0 12px}
-.hero p{color:var(--ink-2);font-size:17px;max-width:640px;margin:0 auto 20px}
+header nav a.btn-link{background:var(--brand);color:var(--brand-ink);font-weight:500}
+header nav a.btn-link:hover{background:var(--brand-2);color:var(--brand-ink)}
+/* --- merek: kotak logo hitam seperti ikon aplikasi --- */
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.brand:hover{text-decoration:none}
+.logo-tile{display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:32px;height:32px;border-radius:8px;background:var(--brand);color:var(--brand-ink)}
+.logo-tile svg{width:20px;height:20px}
+.logo-tile path+path{fill:var(--logo-acc)}
+.brand-t{display:flex;flex-direction:column;line-height:1.2}
+.brand-t b{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:0}
+.brand-t small{font-size:12px;color:var(--ink-2);font-weight:400}
+/* --- halaman publik --- */
+.hero{text-align:center;padding:56px 16px 36px}
+.hero h2{font-size:36px;line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:0 0 12px}
+.hero p{color:var(--ink-2);font-size:17px;max-width:640px;margin:0 auto 22px}
 .hero .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.hero .cta a{display:inline-flex;align-items:center;min-height:48px;
-  transition:transform .15s var(--ease),box-shadow .15s var(--ease),opacity .15s var(--ease)}
-.hero .cta a:hover{transform:translateY(-1px);box-shadow:var(--shadow-lift)}
-.hero .cta a:active{transform:translateY(0)}
-.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.hero .cta a{display:inline-flex;align-items:center;min-height:44px}
+.hero .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.hero .chip{font-size:13px;font-weight:500;color:var(--ink-2);
+  border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--surface)}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .feat .card{margin:0}
 .feat h3{margin-top:0}
-.steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.feat .f-ico{display:inline-flex;align-items:center;justify-content:center;
+  width:40px;height:40px;border-radius:10px;border:1px solid var(--line);
+  color:var(--ink);margin-bottom:12px}
+.feat .f-ico svg{width:20px;height:20px}
+.steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
 .steps-grid .card{margin:0;text-align:center}
 .steps-grid .num{display:inline-flex;align-items:center;justify-content:center;
   width:36px;height:36px;border-radius:50%;background:var(--brand);
-  color:var(--brand-ink);font-weight:700;margin-bottom:8px}
-.qs-steps{position:relative;margin:8px 0 4px}
-.qs-steps::before{content:"";position:absolute;left:17px;top:10px;bottom:10px;
-  width:2px;background:var(--line)}
-.qs-step{display:flex;gap:14px;margin-bottom:14px;position:relative}
-.qs-num{flex:none;width:36px;height:36px;border-radius:50%;background:var(--brand);
-  color:var(--brand-ink);font-weight:700;display:flex;align-items:center;
-  justify-content:center;z-index:1;margin-top:14px}
-.qs-num.done{background:var(--ok,#15803d)}
-.qs-body{flex:1;margin:0}
-.qs-body h3{margin-top:0}
-.qs-done{color:var(--ok,#15803d);font-weight:600}
-.section-t{text-align:center;margin:36px 0 16px}
+  color:var(--brand-ink);font-weight:600;margin-bottom:8px}
+.section-t{text-align:center;margin:40px 0 16px}
 .skip{position:absolute;left:-9999px;top:0;background:var(--brand);color:var(--brand-ink);
-  padding:10px 16px;z-index:10;border-radius:0 0 var(--radius-s) 0}
+  padding:10px 16px;z-index:40;border-radius:0 0 var(--radius-s) 0}
 .skip:focus{left:0;color:var(--brand-ink)}
-header{background:var(--surface);color:var(--ink);
-  border-bottom:1px solid var(--line);
-  padding:14px 20px;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}
-header .brand{display:flex;align-items:center;gap:10px;color:var(--brand)}
-header .brand svg{flex:none}
-header b{font-family:var(--font);font-size:20px;letter-spacing:.02em;color:var(--ink)}
-header nav{display:flex;gap:2px 6px;align-items:center;flex-wrap:wrap}
-header nav a{color:var(--ink-2);text-decoration:none;padding:8px 10px;border-radius:var(--radius-s);font-size:15px;min-height:44px;display:inline-flex;align-items:center}
-header nav a:hover{color:var(--ink);background:var(--surface-2);text-decoration:none}
-header nav a[aria-current="page"]{color:var(--brand);font-weight:600;box-shadow:inset 0 -2px 0 var(--brand)}
+header{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line);
+  padding:12px 20px;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}
+header .brand{min-height:44px}
+header .brand-t small{display:none}
+header nav{display:flex;gap:2px 4px;align-items:center;flex-wrap:wrap}
+header nav a{color:var(--ink-2);text-decoration:none;padding:8px 12px;border-radius:var(--radius-s);
+  font-size:14px;min-height:40px;display:inline-flex;align-items:center}
+header nav a:hover{color:var(--ink);background:var(--surface-2)}
+header nav a[aria-current="page"]{color:var(--ink);font-weight:600;background:var(--surface-2)}
 header .sp{flex:1}
 header .who{color:var(--ink-2);font-size:14px}
-header button.ghost{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
-header button.ghost:hover{background:var(--line)}
+header button.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+header button.ghost:hover{background:var(--surface-2)}
+/* --- shell aplikasi: sidebar di kanvas + panel utama berbingkai --- */
 .sidebar{display:none}
 .deskbar{display:none}
 @media (min-width:900px){
   header.app{display:none}
-  .deskbar{display:flex;align-items:center;gap:10px 14px;position:fixed;top:0;left:0;right:0;
-    height:64px;z-index:6;background:var(--surface);border-bottom:1px solid var(--line);
-    padding:0 20px}
-  .deskbar .brand{display:flex;align-items:center;gap:10px;color:var(--brand);text-decoration:none}
-  .deskbar .brand b{font-size:20px;color:var(--ink);letter-spacing:.02em}
+  body.app{padding-left:256px}
+  .sidebar{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;
+    width:256px;background:var(--bg);padding:14px 12px;overflow-y:auto;z-index:5}
+  .sidebar .brand{padding:4px 8px 18px}
+  .sidebar nav{display:flex;flex-direction:column;gap:2px}
+  .sidebar .nav-label{font-size:12px;font-weight:500;text-transform:uppercase;
+    letter-spacing:.04em;color:var(--ink-2);margin:16px 10px 6px}
+  .sidebar .nav-label:first-child{margin-top:0}
+  .sidebar nav a{color:var(--ink);text-decoration:none;padding:0 10px;min-height:40px;
+    border-radius:var(--radius-s);font-size:14px;display:flex;align-items:center;gap:12px}
+  .sidebar nav a svg,.drawer nav a svg{width:18px;height:18px;flex:none}
+  .sidebar nav a:hover{background:var(--surface-2)}
+  .sidebar nav a[aria-current="page"]{background:var(--brand);color:var(--brand-ink);font-weight:500}
+  .inset{margin:8px 8px 8px 0;background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);min-height:calc(100vh - 16px);display:flex;flex-direction:column}
+  .deskbar{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:4;
+    height:56px;padding:0 12px 0 24px;background:var(--surface);
+    border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
+  .deskbar .page-t{font-size:14px;font-weight:500;color:var(--ink)}
   .deskbar .sp{flex:1}
   .deskbar form{margin:0}
-  .deskbar button.ghost{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
-  .deskbar button.ghost:hover{background:var(--line)}
+  .deskbar button.ghost{background:var(--surface);color:var(--ink);border-color:transparent}
+  .deskbar button.ghost:hover{background:var(--surface-2)}
   .deskbar .account{position:relative}
   .deskbar .account summary{display:flex;align-items:center;gap:8px;cursor:pointer;
-    list-style:none;min-height:44px;padding:4px 6px;border-radius:var(--radius-s)}
+    list-style:none;min-height:40px;padding:4px 8px 4px 4px;border-radius:var(--radius-s)}
   .deskbar .account summary::-webkit-details-marker{display:none}
   .deskbar .account summary:hover{background:var(--surface-2)}
-  .deskbar .avatar{width:32px;height:32px;border-radius:var(--radius-s);background:var(--brand);
+  .deskbar .account summary svg{width:16px;height:16px;color:var(--ink-2)}
+  .deskbar .avatar{width:32px;height:32px;border-radius:50%;background:var(--brand);
     color:var(--brand-ink);display:inline-flex;align-items:center;justify-content:center;
-    font-weight:600;font-size:14px;flex:none}
+    font-weight:600;font-size:13px;flex:none}
   .deskbar .theme-toggle{width:32px;height:32px;min-height:32px;margin-top:0}
-  .deskbar .vdiv{width:1px;height:24px;background:var(--line);flex:none}
-  .deskbar .account .acc-name{color:var(--ink);font-size:15px}
-  .deskbar .account .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:200px;
-    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
-    box-shadow:var(--shadow);padding:10px;z-index:7}
-  .deskbar .account .menu .who{display:block;color:var(--ink-2);font-size:14px;
-    padding:2px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .deskbar .vdiv{width:1px;height:20px;background:var(--line);flex:none}
+  .deskbar .account .acc-name{color:var(--ink);font-size:14px;font-weight:500}
+  .deskbar .account .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);padding:8px;z-index:7}
+  .deskbar .account .menu .who{display:block;color:var(--ink-2);font-size:13px;
+    padding:4px 6px 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
   .deskbar .account .menu button{width:100%}
-  body.app{padding-top:64px}
-  .sidebar{top:64px}
-  .sidebar .brand{display:none}
-  body.app{padding-left:240px}
-  .sidebar{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;
-    width:240px;background:var(--surface);border-right:1px solid var(--line);
-    padding:20px 14px;overflow-y:auto;z-index:5}
-  .sidebar .brand{display:flex;align-items:center;gap:10px;color:var(--brand);margin-bottom:20px}
-  .sidebar .brand b{font-size:18px;color:var(--ink)}
-  .sidebar nav{display:flex;flex-direction:column;gap:2px}
-  .sidebar .nav-label{font-size:12px;font-weight:600;text-transform:uppercase;
-    letter-spacing:.06em;color:var(--ink-2);margin:18px 12px 4px}
-  .sidebar .nav-label:first-child{margin-top:0}
-  .sidebar nav a{color:var(--ink-2);text-decoration:none;padding:10px 12px;min-height:44px;
-    border-radius:var(--radius-s);font-size:15px;display:flex;align-items:center;gap:10px}
-  .sidebar nav a svg,.drawer nav a svg{width:20px;height:20px;flex:none}
-  .sidebar nav a:hover{color:var(--ink);background:var(--surface-2);text-decoration:none}
-  .sidebar nav a[aria-current="page"]{color:var(--brand);font-weight:600;
-    background:var(--surface-2);box-shadow:inset 3px 0 0 var(--brand)}
+  .inset main{max-width:1280px;width:100%;margin:0 auto;padding:20px}
+  .inset footer{margin:auto 0 0;max-width:none;padding:14px 24px;border-top:1px solid var(--line)}
 }
 main{max-width:1080px;margin:32px auto;padding:0 20px}
-footer{max-width:1080px;margin:8px auto 40px;padding:0 20px;color:var(--ink-2);font-size:13px;
-  font-family:var(--font);font-style:italic}
-h2{font-family:var(--font);font-size:25px;line-height:1.25;letter-spacing:.01em;margin:0 0 16px;
-  padding-bottom:0}
-h3{font-family:var(--font);font-size:19px;line-height:1.3;margin:24px 0 10px}
+footer{max-width:1080px;margin:8px auto 40px;padding:0 20px;color:var(--ink-2);font-size:13px}
+footer a{color:var(--ink-2)}
+h2{font-size:22px;line-height:1.25;letter-spacing:-.01em;font-weight:600;margin:0 0 12px}
+h3{font-size:16px;line-height:1.35;font-weight:500;margin:24px 0 10px}
 .card{background:var(--surface);border:1px solid var(--line);
-  border-radius:var(--radius);padding:24px;margin-bottom:20px;box-shadow:var(--shadow)}
+  border-radius:var(--radius);padding:24px;margin-bottom:16px}
 .card[id]{scroll-margin-top:76px}
+.card>h2:first-child,.card>h3:first-child{margin-top:0}
+/* Judul kartu di aplikasi jadi kepala kartu bergaris bawah. */
+body.app main .card:not(.qs-body)>h3:first-child{margin:-24px -24px 16px;padding:14px 24px;
+  border-bottom:1px solid var(--line)}
 .secret-row{display:flex;gap:8px;align-items:flex-start}
 .secret-row input{flex:1;min-width:0}
 .secret-row button{margin-top:0;flex:none}
-.card>h2:first-child,.card>h3:first-child{margin-top:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:16px}
 .grid .card{margin-bottom:0}
-.stat{font-family:var(--font);font-size:30px;font-weight:700;letter-spacing:-.01em;line-height:1.15;margin:4px 0}
-.muted{color:var(--ink-2);font-size:14px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{font-weight:600;color:var(--ink-2);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
-th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-tbody tr:last-child td{border-bottom:0}
+.stat{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.2;margin:2px 0;
+  font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-2);font-size:13px}
+.stat-ico{float:right;display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;border-radius:var(--radius-s);border:1px solid var(--line);
+  color:var(--ink);margin:0 0 6px 12px}
+.stat-ico svg{width:18px;height:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:500;color:var(--ink);font-size:13px;text-align:left}
+th,td{padding:12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th:first-child,td:first-child{padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+tbody tr:last-child td,table tr:last-child td{border-bottom:0}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-@media (max-width:720px){
-  table{min-width:520px;font-size:14px}
-  th,td{white-space:nowrap;padding:9px 6px}
-  td{white-space:normal;word-break:break-word}
-  .chart{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
-  .chart>div{min-width:34px}
-  .match-form{flex-direction:column}
-  .match-form button{width:100%}
-}
-label{display:block;font-weight:600;font-size:14px;margin:14px 0 4px}
-input,textarea,select{width:100%;min-height:44px;padding:10px 12px;font:inherit;font-size:15px;
+label{display:block;font-weight:500;font-size:14px;margin:14px 0 6px}
+input,textarea,select{width:100%;min-height:38px;padding:8px 12px;font:inherit;font-size:14px;
   color:var(--ink);background:var(--surface);border:1px solid var(--line);
   border-radius:var(--radius-s);margin:0 0 6px}
-input[type="checkbox"],input[type="radio"]{width:auto;min-height:0}
+input[type="checkbox"],input[type="radio"]{width:auto;min-height:0;accent-color:var(--brand)}
 input[type="color"]{padding:4px}
-input:focus,textarea:focus,select:focus{border-color:var(--brand)}
+input:focus,textarea:focus,select:focus{border-color:var(--ink-2);outline:none;
+  box-shadow:0 0 0 3px var(--brand-soft)}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 button,.btn{background:var(--brand);color:var(--brand-ink);border:1px solid transparent;
-  min-height:44px;padding:10px 18px;border-radius:var(--radius-s);cursor:pointer;
-  font:inherit;font-size:15px;font-weight:600;text-decoration:none;display:inline-flex;
+  min-height:38px;padding:8px 16px;border-radius:var(--radius-s);cursor:pointer;
+  font:inherit;font-size:14px;font-weight:500;text-decoration:none;display:inline-flex;
   align-items:center;justify-content:center;gap:6px;margin-top:10px}
 button:hover,.btn:hover{background:var(--brand-2);text-decoration:none}
 button.danger{background:var(--bad);color:var(--danger-ink)}
 button.danger:hover{background:var(--bad-ink)}
-button.ghost{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
-button.ghost:hover{background:var(--line)}
-td button,td .btn{min-height:44px;padding:8px 12px;margin-top:0;font-size:14px}
-.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;
-  font-size:13px;font-weight:600;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
-.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-.badge.paid,.badge.delivered{background:var(--ok-bg);color:var(--ok-ink)}
+button.ghost,.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+button.ghost:hover,.btn.ghost:hover{background:var(--surface-2)}
+.btn.sm{min-height:32px;padding:4px 12px;margin-top:0;font-size:13px}
+td button,td .btn{min-height:32px;padding:5px 12px;margin-top:0;font-size:13px}
+button svg{width:16px;height:16px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;
+  font-size:12px;font-weight:500;background:var(--surface-2);color:var(--ink);white-space:nowrap}
+.badge.paid,.badge.delivered,.badge.online{background:var(--ok-bg);color:var(--ok-ink)}
 .badge.pending{background:var(--warn-bg);color:var(--warn-ink)}
-.badge.expired,.badge.cancelled,.badge.failed{background:var(--bad-bg);color:var(--bad-ink)}
-.badge.online{background:var(--ok-bg);color:var(--ok-ink)}
-.badge.offline{background:var(--bad-bg);color:var(--bad-ink)}
-.err{background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad);
-  padding:12px 16px;border-radius:var(--radius-s);margin-bottom:16px}
-.ok{background:var(--ok-bg);color:var(--ok-ink);border:1px solid var(--accent);
-  padding:12px 16px;border-radius:var(--radius-s);margin-bottom:16px}
-code{background:var(--surface-2);padding:2px 6px;border-radius:4px;word-break:break-all;
+.badge.expired,.badge.cancelled,.badge.failed,.badge.offline{background:var(--bad-bg);color:var(--bad-ink)}
+.err,.ok,.warn{padding:12px 16px;border-radius:10px;margin-bottom:16px;border:1px solid}
+.err{background:var(--bad-bg);color:var(--bad-ink);border-color:var(--bad-bg)}
+.ok{background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-bg)}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-bg)}
+code{background:var(--surface-2);padding:2px 6px;border-radius:5px;word-break:break-all;
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
 .qr svg{width:260px;height:260px;max-width:100%}
-pre{background:#111827;color:#f9fafb;padding:16px;border-radius:var(--radius-s);
-  overflow:auto;font-size:13.5px;line-height:1.55}
+pre{background:#0a0a0a;color:#fafafa;padding:16px;border-radius:10px;border:1px solid var(--line);
+  overflow:auto;font-size:13px;line-height:1.55}
+html[data-theme="dark"] pre{background:#171717}
 pre code{background:none;padding:0;color:inherit}
 .docs h3{margin-top:32px}.docs table td:first-child{white-space:nowrap}
 .docs p,.docs li{max-width:72ch}
 ol,ul{padding-left:22px}
 li{margin:4px 0}
-  .setlist a{display:flex;align-items:center;gap:12px;padding:14px 4px;
-    border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;
-    font-weight:600;font-size:16px}
-  .setlist a:last-child{border-bottom:0}
-  .setlist a svg{width:22px;height:22px;flex:none}
-  .setlist .chev{margin-left:auto;color:var(--ink-2);display:flex}
-  .setlist .chev svg{width:18px;height:18px}
-  button svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+.setlist a{display:flex;align-items:center;gap:12px;padding:14px 4px;
+  border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;
+  font-weight:500;font-size:15px}
+.setlist a:last-child{border-bottom:0}
+.setlist a:hover{background:var(--surface-2)}
+.setlist a svg{width:20px;height:20px;flex:none;color:var(--ink-2)}
+.setlist .chev{margin-left:auto;color:var(--ink-2);display:flex}
+.setlist .chev svg{width:18px;height:18px}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:14px 0 6px}
+legend{font-weight:500;font-size:14px;padding:0 4px}
+label.check{font-weight:400;display:block;margin:6px 0}
+.filter a[aria-current="page"]{font-weight:600;color:var(--ink);background:var(--surface-2)}
+.filter a{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;
+  border-radius:var(--radius-s);text-decoration:none;color:var(--ink-2)}
+details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:500}
+.btn-lg,.btn-lg-ghost{display:inline-flex;align-items:center;min-height:44px;padding:10px 20px;
+  border-radius:var(--radius-s);text-decoration:none;font-weight:500}
+.btn-lg{background:var(--brand);color:var(--brand-ink)}
+.btn-lg:hover{background:var(--brand-2);text-decoration:none}
+.btn-lg-ghost{border:1px solid var(--line);color:var(--ink);background:var(--surface)}
+.btn-lg-ghost:hover{text-decoration:none;background:var(--surface-2)}
+/* --- Quickstart --- */
+.qs-steps{position:relative;margin:8px 0 4px}
+.qs-steps::before{content:"";position:absolute;left:15px;top:10px;bottom:10px;
+  width:1px;background:var(--line)}
+.qs-step{display:flex;gap:14px;margin-bottom:12px;position:relative}
+.qs-num{flex:none;width:32px;height:32px;border-radius:50%;background:var(--surface);
+  border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:13px;display:flex;
+  align-items:center;justify-content:center;z-index:1;margin-top:16px}
+.qs-num.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.qs-step.current .qs-num{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.qs-body{flex:1;margin:0;padding:16px 20px}
+.qs-body h3{margin:0 0 4px}
+.qs-body p{margin:0 0 4px}
+.qs-step.current .qs-body{border-color:var(--ink)}
+.qs-done{color:var(--ok-ink);font-weight:500}
+.qs-next{display:inline-block;font-size:12px;font-weight:500;color:var(--ink);
+  background:var(--surface-2);border-radius:999px;padding:2px 10px;margin-bottom:8px}
+.qs-progress{display:flex;align-items:center;gap:12px;margin:14px 0 18px}
+.qs-bar{flex:1;height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.qs-bar i{display:block;height:100%;background:var(--brand);border-radius:999px;
+  transition:width .4s var(--ease)}
+.qs-done-bar{display:flex;align-items:flex-start;gap:10px;
+  background:var(--ok-bg);color:var(--ok-ink);border:1px solid var(--ok-bg);
+  border-radius:12px;padding:10px 12px 10px 16px;margin-bottom:16px;font-weight:500}
+.qs-done-bar.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-bg)}
+.qs-done-bar a{color:inherit;font-weight:600;text-decoration:underline}
+.qs-done-bar>span{flex:1;min-width:0;padding-top:7px}
+.qs-close{margin-left:auto;margin-top:0;flex:none;width:36px;height:36px;
+  min-height:36px;padding:0;background:none;border:none;color:inherit;
+  font-size:20px;line-height:1;border-radius:var(--radius-s)}
+.qs-close:hover{background:rgba(127,127,127,.18)}
+/* --- keadaan kosong --- */
+.empty{text-align:center;padding:28px 16px 8px}
+.empty .e-ico{display:inline-flex;align-items:center;justify-content:center;
+  width:48px;height:48px;border-radius:12px;border:1px solid var(--line);
+  color:var(--ink);margin-bottom:10px}
+.empty .e-ico svg{width:22px;height:22px}
+.empty h3{margin:0 0 6px}
+.empty p{color:var(--ink-2);font-size:13px;max-width:44ch;margin:0 auto 14px}
+.empty .btn{margin-top:0}
+/* --- dasbor --- */
+.dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.dash>.card{margin:0;min-width:0}
+.dash>.card:not(.hello){display:flex;flex-direction:column}
+.dash .span2{grid-column:span 2}
+.dash .span3{grid-column:1/-1}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:-24px -24px 16px;padding:12px 16px 12px 24px;min-height:57px;border-bottom:1px solid var(--line)}
+.card-h h3{margin:0;display:flex;align-items:center;gap:8px}
+.card-h h3 svg{width:16px;height:16px;color:var(--ink-2)}
+.hello{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:28px 32px}
+.hello h2{font-size:20px;font-weight:500;margin:0 0 10px}
+.hello p{color:var(--ink-2);margin:0 0 18px;max-width:46ch}
+.hello .btn{margin:0}
+.hello svg{flex:none;width:220px;height:auto}
+.hl-label{color:var(--ink-2);font-size:13px}
+.hl-value{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.2;
+  font-variant-numeric:tabular-nums}
+.chg-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px;
+  font-size:12px;color:var(--ink-2)}
+.chg{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;
+  font-size:12px;font-weight:500;background:var(--surface-2);color:var(--ink)}
+.chg.up{background:var(--ok-bg);color:var(--ok-ink)}
+.chg.down{background:var(--bad-bg);color:var(--bad-ink)}
+.ticks{display:block;width:100%;height:24px;margin:16px 0 10px}
+.ticks line,.dial line{stroke:var(--ink)}
+.ticks .t2,.dial .t2{opacity:.5}
+.ticks .t3,.dial .t3{opacity:.2}
+.ticks .t0,.dial .t0{opacity:.1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.legend i.t3{opacity:.2}
+.legend i.t2{opacity:.5}
+.chart-svg{display:block;width:100%;height:auto}
+.chart-svg .grid-l{stroke:var(--line)}
+.chart-svg .bar{fill:var(--ink)}
+.chart-svg .bar.zero{opacity:.15}
+.chart-svg text{fill:var(--ink-2);font-size:12px;font-family:var(--font)}
+.dial-box{position:relative;width:200px;max-width:100%;aspect-ratio:1;margin:4px auto 12px}
+.dial{display:block;width:100%;height:100%}
+.dial-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center}
+.dial-c b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.dial-c span{font-size:12px;color:var(--ink-2)}
+.breakdown{width:100%}
+.breakdown td{padding:7px 0;border:0;font-size:13px}
+.breakdown td:nth-child(2),.breakdown td:nth-child(3){text-align:right;padding-left:12px;
+  font-variant-numeric:tabular-nums}
+.breakdown td:nth-child(3){color:var(--ink-2);width:3.5em}
+.breakdown .mk{display:inline-block;width:3px;height:14px;border-radius:2px;background:var(--ink);
+  margin-right:10px;vertical-align:-2px}
+.breakdown .mk.t2{opacity:.5}
+.breakdown .mk.t3{opacity:.2}
+.stat-card{display:flex;flex-direction:column;gap:14px}
+.stat-card .stat-label{font-size:14px;color:var(--ink)}
+.stat-card .stat{display:inline-block;margin-right:6px}
+.stat-card .badge{vertical-align:4px}
+.stat-card .btn{align-self:flex-start}
+.list{display:flex;flex-direction:column;margin-bottom:16px}
+.list-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list-row:last-child{border-bottom:0}
+.list-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:36px;height:36px;border-radius:var(--radius-s);border:1px solid var(--line);color:var(--ink)}
+.list-ico svg{width:16px;height:16px}
+.list-main{flex:1;min-width:0}
+.list-main b{display:block;font-weight:500}
+.list-main span{display:block;color:var(--ink-2);font-size:13px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.sub{display:block;color:var(--ink-2);font-size:13px}
+.card-f{margin:auto -24px -24px;padding:12px 24px;border-top:1px solid var(--line)}
+.card-f .btn{width:100%;margin:0}
+@media (max-width:1100px){
+  .dash{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash .span2{grid-column:1/-1}
+}
+@media (max-width:720px){
+  table{min-width:520px;font-size:14px}
+  .breakdown{min-width:0}
+  th,td{white-space:nowrap;padding:10px 8px}
+  td{white-space:normal;word-break:break-word}
+  .chart{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+  .chart>div{min-width:34px}
+  .match-form{flex-direction:column}
+  .match-form button{width:100%}
+  .dash{grid-template-columns:1fr}
+  .hello{padding:22px 20px}
+  .hello svg{display:none}
+}
 .menu-btn,.bottomnav,.drawer,.backdrop{display:none}
 @media (max-width:899px){
   header{padding:10px 14px;gap:6px 12px}
-  header .brand b{font-size:18px}
   header nav{display:none}
   header:not(.app) nav{display:flex;overflow-x:auto;flex-wrap:nowrap;
     -webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -268,161 +417,86 @@ li{margin:4px 0}
     padding-bottom:env(safe-area-inset-bottom)}
   .bottomnav a,.bottomnav button{flex:1;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:2px;min-height:58px;
-    color:var(--ink-2);text-decoration:none;font-size:11px;font-weight:600;
+    color:var(--ink-2);text-decoration:none;font-size:11px;font-weight:500;
     background:none;border:0;margin:0;padding:6px 2px;cursor:pointer;font-family:inherit}
-  .bottomnav a:hover{text-decoration:none}
+  .bottomnav a:hover,.bottomnav button:hover{background:none;box-shadow:none}
   .bottomnav svg{width:22px;height:22px;flex:none}
-  .bottomnav a[aria-current="page"]{color:var(--brand)}
+  .bottomnav a[aria-current="page"]{color:var(--ink);font-weight:600}
   .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);
     opacity:0;pointer-events:none;visibility:hidden;z-index:29;
     transition:opacity .2s,visibility 0s .2s}
   .backdrop.open{opacity:1;pointer-events:auto;visibility:visible;transition:opacity .2s}
   .drawer{display:flex;flex-direction:column;position:fixed;left:0;right:0;bottom:0;
-    max-height:85vh;background:var(--surface);z-index:30;
-    border-radius:16px 16px 0 0;
+    max-height:85vh;background:var(--surface);z-index:30;border-radius:16px 16px 0 0;
     transform:translateY(105%);visibility:hidden;overflow-y:auto;
     transition:transform .25s,visibility 0s .25s;
     padding:10px 14px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
   .drawer::before{content:"";width:40px;height:4px;border-radius:2px;
     background:var(--line);align-self:center;margin-bottom:12px;flex:none}
   .drawer.open{transform:translateY(0);visibility:visible;transition:transform .25s}
-  .drawer .brand{display:flex;align-items:center;gap:10px;color:var(--brand);margin-bottom:14px}
-  .drawer .brand b{font-size:18px;color:var(--ink)}
+  .drawer .brand{margin-bottom:14px}
   .drawer nav{display:flex;flex-direction:column;gap:2px}
-  .drawer .nav-label{font-size:12px;font-weight:600;text-transform:uppercase;
-    letter-spacing:.06em;color:var(--ink-2);margin:16px 12px 4px}
+  .drawer .nav-label{font-size:12px;font-weight:500;text-transform:uppercase;
+    letter-spacing:.04em;color:var(--ink-2);margin:16px 10px 4px}
   .drawer .nav-label:first-child{margin-top:0}
-  .drawer nav a{color:var(--ink-2);text-decoration:none;padding:13px 10px;border-radius:var(--radius-s);
-    font-size:16px;min-height:48px;display:flex;align-items:center;gap:12px}
-  .drawer nav a svg{width:22px;height:22px}
-  .drawer nav a:hover{color:var(--ink);background:var(--surface-2);text-decoration:none}
-  .drawer nav a[aria-current="page"]{color:var(--brand);font-weight:600;
-    background:var(--surface-2);box-shadow:inset 3px 0 0 var(--brand)}
+  .drawer nav a{color:var(--ink);text-decoration:none;padding:12px 10px;border-radius:var(--radius-s);
+    font-size:15px;min-height:48px;display:flex;align-items:center;gap:12px}
+  .drawer nav a svg{width:20px;height:20px}
+  .drawer nav a:hover{background:var(--surface-2)}
+  .drawer nav a[aria-current="page"]{background:var(--brand);color:var(--brand-ink);font-weight:500}
   .drawer .bottom{margin-top:auto;border-top:1px solid var(--line);padding-top:14px;
     display:flex;flex-direction:column;gap:8px}
   .drawer .who{color:var(--ink-2);font-size:14px;padding:0 2px}
   .drawer .bottom button{width:100%;margin-top:0}
   .drawer .bottom .icon-btn{width:44px}
-  .hero h2{font-size:27px}
+  .hero h2{font-size:28px}
   .hero{padding:32px 8px 24px}
   .account-row{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;
-    background:var(--surface-2);color:var(--ink);border:1px solid var(--line);
+    background:var(--surface);color:var(--ink);border:1px solid var(--line);
     border-radius:var(--radius-s);padding:10px 12px;font:inherit;font-size:15px;
-    font-weight:600;cursor:pointer;text-align:left}
-  .account-row svg{width:22px;height:22px;flex:none;color:var(--brand)}
+    font-weight:500;cursor:pointer;text-align:left}
+  .account-row svg{width:20px;height:20px;flex:none}
   .account-row .chev{margin-left:auto;color:var(--ink-2);font-size:13px}
   .logout-wrap{display:none}
   .logout-wrap.open{display:block}
-  main{margin:18px auto;padding:0 14px}
+  main{margin:16px auto;padding:0 14px}
   footer{padding:0 14px}
   .card{padding:18px 16px}
-  h2{font-size:22px}
-  h3{font-size:18px}
-  .stat{font-size:26px}
+  .card-h,body.app main .card:not(.qs-body)>h3:first-child{margin:-18px -16px 14px;padding:12px 16px}
+  .card-f{margin:14px -16px -18px;padding:12px 16px}
+  h2{font-size:20px}
+  .stat{font-size:22px}
   .grid{grid-template-columns:1fr}
+  button,.btn,input,select{min-height:44px}
+  .btn.sm,td button,td .btn{min-height:40px}
   input,textarea,select{font-size:16px}
   main form button[type="submit"]{width:100%}
   main td button[type="submit"],main td .btn{width:auto}
   .qr svg{width:min(260px,80vw);height:auto}
   pre{font-size:12.5px}
 }
-@media (max-width:640px){
-  header .who{display:none}
-  header .brand b{font-size:16px}
-}
-/* --- Polish: transisi halus, umpan balik interaksi, halaman terasa hidup.
-   Semua animasi dimatikan oleh blok prefers-reduced-motion di bawah. --- */
+/* --- interaksi: halus dan singkat; dimatikan oleh prefers-reduced-motion --- */
 html{scroll-behavior:smooth}
 ::selection{background:var(--brand);color:var(--brand-ink)}
-a.brand{text-decoration:none}
-a.brand:hover{text-decoration:none}
-header .brand{min-height:44px}
-a{text-underline-offset:2px}
 button,.btn,header nav a,.sidebar nav a,.drawer nav a,.setlist a,
-.bottomnav a,.bottomnav button,.account-row{
+.bottomnav a,.bottomnav button,.account-row,.filter a{
   transition:background-color .15s var(--ease),color .15s var(--ease),
-    box-shadow .15s var(--ease),transform .1s var(--ease)}
+    border-color .15s var(--ease),transform .1s var(--ease)}
 button:active,.btn:active{transform:translateY(1px)}
-button:hover,.btn:hover{box-shadow:0 2px 8px rgba(17,24,39,.14)}
-button.ghost:hover{box-shadow:none}
-button:disabled,.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 input,textarea,select{transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
-input:focus,textarea:focus,select:focus{box-shadow:0 0 0 3px var(--brand-soft)}
-.card{transition:box-shadow .2s var(--ease),transform .2s var(--ease)}
-tbody tr td{transition:background-color .12s var(--ease)}
-tbody tr:hover td{background:var(--surface-2)}
-@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-main .card:not(.qs-body),main .hero,main .qs-step{animation:rise .35s var(--ease) backwards}
+tbody tr td,table tr td{transition:background-color .12s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+main .card:not(.qs-body),main .hero,main .qs-step{animation:rise .3s var(--ease) backwards}
 html.norise main .card,html.norise main .hero,html.norise main .qs-step{animation:none}
 @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
-.badge.online::before,.badge.pending::before{animation:pulse-dot 1.8s ease-in-out infinite}
-.err{border-left:4px solid var(--bad)}
-.ok{border-left:4px solid var(--accent)}
-.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-ink);
-  border-left:4px solid var(--warn-ink);padding:12px 16px;
-  border-radius:var(--radius-s);margin-bottom:16px}
-.btn-lg{display:inline-flex;align-items:center;min-height:48px;padding:12px 22px;
-  border-radius:var(--radius-s);background:var(--brand);color:var(--brand-ink);
-  text-decoration:none;font-weight:600}
-.btn-lg:hover{background:var(--brand-2);text-decoration:none}
-.btn-lg-ghost{display:inline-flex;align-items:center;min-height:48px;padding:12px 22px;
-  border-radius:var(--radius-s);border:1px solid var(--line);color:var(--ink);
-  text-decoration:none;font-weight:600;background:var(--surface)}
-.btn-lg-ghost:hover{text-decoration:none;background:var(--surface-2)}
-fieldset{border:1px solid var(--line);border-radius:var(--radius-s);
-  padding:10px 14px 14px;margin:14px 0 6px}
-legend{font-weight:600;font-size:14px;padding:0 4px}
-label.check{font-weight:400;display:block;margin:6px 0}
-.filter a[aria-current="page"]{font-weight:700;color:var(--ink);text-decoration:underline}
-.filter a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
-.qs-done-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  background:var(--ok-bg);color:var(--ok-ink);border:1px solid var(--accent);
-  border-radius:var(--radius);padding:12px 16px;margin-bottom:20px;font-weight:600}
-.qs-done-bar.warn{background:var(--warn-bg);color:var(--warn-ink);
-  border-color:var(--warn-ink)}
-.qs-done-bar a{font-weight:700;text-decoration:underline}
-.qs-close{margin-left:auto;margin-top:0;flex:none;width:44px;height:44px;
-  min-height:44px;padding:0;background:none;border:none;color:inherit;
-  font-size:22px;line-height:1;border-radius:var(--radius-s)}
-.qs-close:hover{background:rgba(127,127,127,.18)}
-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-details summary:hover{color:var(--ink)}
-.empty{text-align:center;padding:28px 16px 8px}
-.empty .e-ico{display:inline-flex;align-items:center;justify-content:center;
-  width:64px;height:64px;border-radius:50%;background:var(--brand-soft);
-  color:var(--brand);margin-bottom:10px}
-.empty .e-ico svg{width:32px;height:32px}
-.empty h3{margin:0 0 6px}
-.empty p{color:var(--ink-2);font-size:14px;max-width:44ch;margin:0 auto 14px}
-.empty .btn{margin-top:0}
-.stat-ico{display:inline-flex;align-items:center;justify-content:center;
-  width:34px;height:34px;border-radius:8px;background:var(--brand-soft);
-  color:var(--brand);margin-bottom:6px}
-.stat-ico svg{width:19px;height:19px}
-.hero{background:radial-gradient(640px 260px at 50% -40px,var(--brand-soft),transparent 70%);
-  border-radius:var(--radius)}
-.hero .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
-.hero .chip{font-size:13px;font-weight:600;color:var(--ink-2);
-  border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--surface)}
-.feat .f-ico{display:inline-flex;align-items:center;justify-content:center;
-  width:42px;height:42px;border-radius:10px;background:var(--brand-soft);
-  color:var(--brand);margin-bottom:10px}
-.feat .f-ico svg{width:22px;height:22px}
-.qs-progress{display:flex;align-items:center;gap:12px;margin:14px 0 18px}
-.qs-bar{flex:1;height:8px;border-radius:999px;background:var(--surface-2);
-  border:1px solid var(--line);overflow:hidden}
-.qs-bar i{display:block;height:100%;background:var(--brand);border-radius:999px;
-  transition:width .4s var(--ease)}
-.qs-step.current .qs-body{border-color:var(--brand);box-shadow:var(--shadow-lift)}
-.qs-next{display:inline-block;font-size:12px;font-weight:700;color:var(--brand);
-  background:var(--brand-soft);border-radius:999px;padding:2px 10px;margin-bottom:8px}
 .pair-bar{height:6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);
   overflow:hidden;margin:10px auto 0;max-width:420px}
-.pair-bar i{display:block;height:100%;width:100%;background:var(--brand);
+.pair-bar i{display:block;height:100%;width:100%;background:var(--ink);
   transition:width 1s linear}
 @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 .pair-wait.done{color:var(--ok-ink);animation:pop .35s var(--ease)}
-.pay-wait{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ink-2)}
+.pay-wait{display:inline-flex;align-items:center;gap:8px;font-weight:500;color:var(--ink-2)}
 .pay-wait .dot{width:10px;height:10px;border-radius:50%;background:var(--warn-ink);
   animation:pulse-dot 1.8s ease-in-out infinite}
 .pay-count{font-variant-numeric:tabular-nums;font-weight:600}
@@ -612,6 +686,146 @@ _ICON_WALLET = _icon("M21 12V7H5a2 2 0 010-4h14v4M3 5v14a2 2 0 002 2h16v-5M18 12
 _ICON_CLOCK = _icon("M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2")
 
 
+_ICON_BULB = _icon("M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2"
+                   "c0-.8.4-1.6 1-2.1A7 7 0 0012 2z")
+_ICON_TREND = _icon("M3 17l6-6 4 4 8-8M14 7h7v7")
+_ICON_PIE = _icon("M21 12A9 9 0 1112 3v9zM15 3.5A9 9 0 0120.5 9H15z")
+
+# Ilustrasi kartu sapaan: meja kasir dengan papan QRIS dan HP yang menerima
+# notifikasi (gaya datar, selaras ilustrasi meja Everwyn).
+_COUNTER_ART = (
+    "<svg viewBox='0 0 240 150' aria-hidden='true'>"
+    "<rect x='20' y='112' width='200' height='7' rx='2' fill='#f97316'/>"
+    "<path d='M46 119v31M194 119v31' stroke='#9a3412' stroke-width='6'/>"
+    "<path d='M84 106h60l5 6H79z' fill='#52525b'/>"
+    "<rect x='92' y='36' width='44' height='70' rx='5' fill='#27272a'/>"
+    "<rect x='96' y='40' width='36' height='36' rx='2' fill='#fafafa'/>"
+    "<path fill='#18181b' fill-rule='evenodd' d='M98 42h10v10H98zM100 44v6h6v-6zM101.5 45.5h3v3h-3z"
+    "M120 42h10v10h-10zM122 44v6h6v-6zM123.5 45.5h3v3h-3zM98 64h10v10H98zM100 66v6h6v-6z"
+    "M101.5 67.5h3v3h-3zM111 43h3v3h-3zM111 49h3v5h-3zM115 56h4v3h-4zM110 60h3v3h-3z"
+    "M121 61h3v3h-3zM126 56h3v4h-3zM120 68h4v3h-4zM127 66h3v8h-3zM112 69h3v4h-3z'/>"
+    "<rect x='101' y='84' width='26' height='4' rx='2' fill='#fafafa'/>"
+    "<rect x='106' y='92' width='16' height='3' rx='1.5' fill='#71717a'/>"
+    "<rect x='160' y='72' width='28' height='40' rx='5' fill='#27272a'/>"
+    "<rect x='163' y='76' width='22' height='30' rx='2' fill='#fafafa'/>"
+    "<rect x='150' y='52' width='48' height='16' rx='8' fill='#16a34a'/>"
+    "<path d='M157 60l3 3 5-6' fill='none' stroke='#fff' stroke-width='2' "
+    "stroke-linecap='round' stroke-linejoin='round'/>"
+    "<rect x='169' y='57' width='22' height='3' rx='1.5' fill='#dcfce7'/>"
+    "<rect x='169' y='62' width='14' height='2.5' rx='1.25' fill='#bbf7d0'/>"
+    "<path d='M32 94h20l-3 18H35z' fill='#a1a1aa'/>"
+    "<path d='M42 94V66M42 84c-12 0-16-8-16-16 10 0 16 6 16 16zm0-8c0-12 6-18 16-18 "
+    "0 12-6 18-16 18z' fill='#14b8a6' stroke='#0f766e' stroke-width='1.5'/></svg>"
+)
+
+
+def _greeting(now=None) -> str:
+    """Sapaan menurut jam WIB."""
+    h = (now or datetime.now(WIB)).hour
+    if 4 <= h < 11:
+        return "Selamat pagi"
+    if 11 <= h < 15:
+        return "Selamat siang"
+    if 15 <= h < 18:
+        return "Selamat sore"
+    return "Selamat malam"
+
+
+def _rp_short(v) -> str:
+    """Label sumbu ringkas: 12 jt, 2,5 jt, 750 rb."""
+    v = float(v)
+    if v >= 1_000_000:
+        s, unit = v / 1_000_000, " jt"
+    elif v >= 1_000:
+        s, unit = v / 1_000, " rb"
+    else:
+        return str(int(v))
+    return f"{s:.1f}".rstrip("0").rstrip(".").replace(".", ",") + unit
+
+
+def _nice_step(raw: float) -> float:
+    """Langkah sumbu yang enak dibaca (1, 2, 2,5, 5 x 10^n) >= raw."""
+    import math
+    if raw <= 0:
+        return 25_000
+    mag = 10 ** math.floor(math.log10(raw))
+    return next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+
+
+def _revenue_chart(daily: list, w: int = 720) -> str:
+    """Grafik batang SVG pendapatan harian + tabel untuk pembaca layar."""
+    h, left, right, top_pad, bottom = 240, 52, 6, 10, 26
+    pw, ph = w - left - right, h - top_pad - bottom
+    top = _nice_step(max([d[1] for d in daily] + [0]) / 4) * 4
+    svg = ""
+    for k in range(5):
+        y = top_pad + ph - ph * k / 4
+        svg += (f"<line class='grid-l' x1='{left}' x2='{w - right}' y1='{y:.1f}' y2='{y:.1f}'/>"
+                f"<text x='{left - 8}' y='{y + 4:.1f}' text-anchor='end'>"
+                f"{_rp_short(top * k / 4)}</text>")
+    band = pw / max(len(daily), 1)
+    for i, (label, total, _count) in enumerate(daily):
+        bh = max(ph * total / top, 2)
+        cls = "bar" if total else "bar zero"
+        svg += (f"<rect class='{cls}' x='{left + i * band + band * .22:.1f}' "
+                f"y='{top_pad + ph - bh:.1f}' width='{band * .56:.1f}' height='{bh:.1f}' rx='2'/>"
+                f"<text x='{left + i * band + band / 2:.1f}' y='{h - 8}' "
+                f"text-anchor='middle'>{esc(label)}</text>")
+    best = max(daily, key=lambda d: d[1]) if daily else ("-", 0, 0)
+    label = (f"Grafik batang pendapatan harian {len(daily)} hari terakhir. "
+             f"Hari tertinggi: {best[0]} sebesar {rp(best[1])} dari {best[2]} transaksi.")
+    rows = "".join(f"<tr><td>{esc(d[0])}</td><td>{rp(d[1])}</td><td>{d[2]}</td></tr>"
+                   for d in daily)
+    return (f"<svg class='chart-svg' viewBox='0 0 {w} {h}' role='img' "
+            f"aria-label='{esc(label)}'>{svg}</svg>"
+            f"<table class='sr-only'><caption>Pendapatan harian {len(daily)} hari "
+            f"terakhir</caption><tr><th scope=\"col\">Tanggal</th>"
+            f"<th scope=\"col\">Pendapatan</th><th scope=\"col\">Transaksi</th>"
+            f"</tr>{rows}</table>")
+
+
+def _tick_bar(ratio: float, ticks: int = 60) -> str:
+    """Bilah garis tipis: bagian terisi pekat, sisanya pudar."""
+    filled = round(max(0.0, min(1.0, ratio)) * ticks)
+    lines = "".join(
+        f"<line x1='{i * 5 + 2.5}' x2='{i * 5 + 2.5}' y1='0' y2='20' stroke-width='2.5' "
+        f"class='{'t1' if i < filled else 't3'}'/>" for i in range(ticks))
+    return (f"<svg class='ticks' viewBox='0 0 {ticks * 5} 20' preserveAspectRatio='none' "
+            f"aria-hidden='true'>{lines}</svg>")
+
+
+def _tick_dial(shares: list, ticks: int = 60) -> str:
+    """Cincin garis: tiap segmen (pekat, sedang, pudar) sebanding porsinya."""
+    total = sum(shares)
+    tones = ("t1", "t2", "t3")
+
+    def tone(pos: float) -> str:
+        if not total:
+            return "t0"
+        acc = 0.0
+        for k, share in enumerate(shares):
+            acc += share / total
+            if pos < acc:
+                return tones[min(k, 2)]
+        return tones[min(len(shares) - 1, 2)]
+
+    lines = "".join(
+        f"<line x1='100' x2='100' y1='4' y2='18' stroke-width='3' stroke-linecap='round' "
+        f"transform='rotate({i * 360 / ticks:g} 100 100)' class='{tone((i + .5) / ticks)}'/>"
+        for i in range(ticks))
+    return f"<svg class='dial' viewBox='0 0 200 200' aria-hidden='true'>{lines}</svg>"
+
+
+def _change(cur, prev, note: str) -> str:
+    """Chip persen perubahan; kosong bila tidak ada pembanding."""
+    if not prev:
+        return ""
+    pct = round((cur - prev) * 100 / prev)
+    tone = "up" if pct > 0 else "down" if pct < 0 else ""
+    return (f"<div class='chg-row'><span class='chg {tone}'>{'+' if pct > 0 else ''}"
+            f"{pct}%</span>{note}</div>")
+
+
 def _empty_state(icon: str, title: str, desc: str, href: str = "",
                  cta: str = "") -> str:
     """Keadaan kosong berilustrasi ikon + ajakan bertindak."""
@@ -691,9 +905,9 @@ def _is_operator(session) -> bool:
 def layout(title: str, session, content: str, allow_register: bool = True,
            description: str = "") -> str:
     brand_href = "/dashboard" if session else "/"
-    brand = (f"<a class='brand' href='{brand_href}' "
-             f"aria-label='QRISTrack — ke beranda'>{_logo_svg()}"
-             f"<b>QRISTrack</b></a>")
+    brand = (f"<a class='brand' href='{brand_href}' aria-label='QRISTrack, ke beranda'>"
+             f"<span class='logo-tile'>{_logo_svg()}</span><span class='brand-t'>"
+             f"<b>QRISTrack</b><small>Pelacak pembayaran QRIS</small></span></a>")
     sidebar = ""
     deskbar = ""
     drawer = ""
@@ -703,7 +917,7 @@ def layout(title: str, session, content: str, allow_register: bool = True,
         _kontak = ('<a href="/contact-messages">Pesan Kontak</a>'
                    if _is_operator(session) else "")
         links = (
-            '<a href="/dashboard">Quickstart</a><a href="/invoices">Tagihan</a>'
+            '<a href="/dashboard">Dasbor</a><a href="/invoices">Tagihan</a>'
             '<a href="/links">Link Bayar</a><a href="/qris">QRIS</a>'
             '<a href="/devices">Perangkat</a><a href="/events">Notifikasi</a>'
             '<a href="/analytics">Analitik</a><a href="/webhooks">Log Webhook</a>'
@@ -727,7 +941,7 @@ def layout(title: str, session, content: str, allow_register: bool = True,
 
         grouped = (
             "<div class='nav-label'>Utama</div>"
-            + _nav_link("/dashboard", "Quickstart") + _nav_link("/invoices", "Tagihan")
+            + _nav_link("/dashboard", "Dasbor") + _nav_link("/invoices", "Tagihan")
             + _nav_link("/links", "Link Bayar")
             + "<div class='nav-label'>Operasional</div>"
             + _nav_link("/qris", "QRIS") + _nav_link("/devices", "Perangkat")
@@ -746,7 +960,8 @@ def layout(title: str, session, content: str, allow_register: bool = True,
         )
         _initial = esc((session["merchant_name"] or "?")[:1].upper())
         deskbar = (
-            f"<header class='deskbar'>{brand}<span class='sp'></span>"
+            f"<header class='deskbar'><span class='page-t'>{esc(title)}</span>"
+            f"<span class='sp'></span>"
             f"{_THEME_BUTTON}<span class='vdiv' aria-hidden='true'></span>"
             f"<details class='account'><summary>"
             f"<span class='avatar' aria-hidden='true'>{_initial}</span>"
@@ -771,7 +986,7 @@ def layout(title: str, session, content: str, allow_register: bool = True,
         )
         bottomnav = (
             "<nav class='bottomnav' aria-label='Navigasi bawah'>"
-            f"<a href='/dashboard'>{_ICON_HOME}Quickstart</a>"
+            f"<a href='/dashboard'>{_ICON_HOME}Dasbor</a>"
             f"<a href='/invoices'>{_ICON_LIST}Tagihan</a>"
             f"<a href='/qris'>{_ICON_QR}QRIS</a>"
             f"<a href='/devices'>{_ICON_PHONE}Perangkat</a>"
@@ -801,8 +1016,11 @@ def layout(title: str, session, content: str, allow_register: bool = True,
         + _DRAWER_JS
     ) if session else ""
     # Tabel digeser di wadahnya sendiri agar teks kartu tidak ikut bergeser.
-    content = content.replace("<table>", "<div class='table-wrap'><table>") \
-                     .replace("</table>", "</table></div>")
+    # Hanya <table> polos yang dibungkus, berpasangan dengan penutupnya:
+    # tabel ber-class (grafik, rincian) tidak boleh menyisakan </div> liar.
+    content = re.sub(r"<table>(.*?)</table>",
+                     r"<div class='table-wrap'><table>\1</table></div>",
+                     content, flags=re.S)
     # Meta description + OpenGraph hanya untuk halaman publik yang
     # menyediakan deskripsi (landing/kontak/login/register): pratinjau
     # tautan dan hasil pencarian tidak lagi polos.
@@ -817,14 +1035,14 @@ def layout(title: str, session, content: str, allow_register: bool = True,
         f"<meta name='viewport' content='width=device-width,initial-scale=1'>{_FAVICON}"
         f"<title>{esc(title)} — QRISTrack</title>{meta}{_THEME_SCRIPT}<style>{CSS}</style></head>"
         f"<body{body_class}><a class='skip' href='#konten'>Lewati ke konten</a>"
-        f"{sidebar}{drawer}{deskbar}"
+        f"{sidebar}{drawer}" + ("<div class='inset'>" if session else "") + f"{deskbar}"
         f"<header{header_class}>{brand}{nav}</header>"
         f"<main id='konten'><h1 class='sr-only'>{esc(title)}</h1>{content}</main>"
         f"<footer>QRISTrack — open-source, self-hosted. · "
         f"<a href='/api/docs'>Dokumentasi API</a> · "
         f"<a href='https://github.com/budimanw1/qris-listener'>GitHub</a> · "
         f"<a href='/contact'>Kontak</a></footer>"
-        f"{bottomnav}{active_js}</body></html>"
+        + ("</div>" if session else "") + f"{bottomnav}{active_js}</body></html>"
     )
 
 
@@ -1099,28 +1317,6 @@ def outcome_badge(outcome: str) -> str:
 
 
 def dashboard_page(session, stats: dict, invoices: list, events: list) -> str:
-    inv_rows = "".join(
-        f"<tr><td><a href='/invoices/{i['id']}'>{esc(i['description'] or i['id'][:8])}</a></td>"
-        f"<td>{rp(i['payable'])}</td><td>{status_badge(i['status'])}</td><td>{ts(i['created_at'])}</td></tr>"
-        for i in invoices)
-    inv_body = (f"<table><tr><th scope=\"col\">Deskripsi</th>"
-                f"<th scope=\"col\">Nominal bayar</th><th scope=\"col\">Status</th>"
-                f"<th scope=\"col\">Dibuat</th></tr>{inv_rows}</table>"
-                if inv_rows else _empty_state(
-                    _ICON_LIST, "Belum ada tagihan",
-                    "Tagihan yang Anda buat akan tampil di sini beserta statusnya.",
-                    "/invoices/new", "+ Buat tagihan pertama"))
-    ev_rows = "".join(
-        f"<tr><td>{esc(e['pkg'])}</td><td>{rp(e['amount'])}</td>"
-        f"<td>{outcome_badge(e['outcome'])}</td><td>{ts(e['received_at'])}</td></tr>"
-        for e in events)
-    ev_body = (f"<table><tr><th scope=\"col\">Aplikasi</th>"
-               f"<th scope=\"col\">Nominal</th><th scope=\"col\">Hasil</th>"
-               f"<th scope=\"col\">Diterima</th></tr>{ev_rows}</table>"
-               if ev_rows else _empty_state(
-                   _ICON_BELL, "Belum ada notifikasi",
-                   "Notifikasi muncul setelah HP listener terhubung dan ada "
-                   "pembayaran masuk."))
     core_done = [bool(stats.get('has_qris')), bool(stats.get('has_device')),
                  bool(stats.get('has_invoice'))]
     done_count = sum(core_done)
@@ -1138,23 +1334,24 @@ def dashboard_page(session, stats: dict, invoices: list, events: list) -> str:
                 f"<h3>{title}</h3><p class='muted'>{desc}</p>{action}</div></div>")
 
     pct = round(done_count * 100 / 3)
+    banner = quickstart = ""
     if done_count == 3:
         _qs_close = ("<button type='button' class='qs-close' "
                      "aria-label='Tutup pemberitahuan ini'>×</button>")
         if stats.get('devices_online', 0):
-            steps = f"""
-<div class="qs-done-bar" id="qs-banner" data-variant="done" role="status"><span>✓ Quickstart selesai — QRIS, HP listener, dan
+            banner = f"""
+<div class="qs-done-bar" id="qs-banner" data-variant="done" role="status"><span>✓ Quickstart selesai: QRIS, HP listener, dan
 tagihan pertama sudah beres. Pembayaran terdeteksi otomatis.
 <a href="/settings">Sambungkan sistem Anda (opsional) →</a></span>{_qs_close}</div>"""
         else:
-            steps = f"""
-<div class="qs-done-bar warn" id="qs-banner" data-variant="warn" role="alert"><span>⚠ Quickstart sudah selesai, tetapi HP listener sedang tidak aktif —
-tidak ada HP yang berkontak dalam 7 menit terakhir, jadi pembayaran tidak akan
+            banner = f"""
+<div class="qs-done-bar warn" id="qs-banner" data-variant="warn" role="alert"><span>⚠ Quickstart sudah selesai, tetapi HP listener sedang tidak aktif.
+Tidak ada HP yang berkontak dalam 7 menit terakhir, jadi pembayaran tidak akan
 terdeteksi otomatis. <a href="/devices">Periksa halaman Perangkat →</a></span>{_qs_close}</div>"""
-        steps += _QS_BANNER_SCRIPT
+        banner += _QS_BANNER_SCRIPT
     else:
-        steps = f"""
-<h2>Quickstart</h2>
+        quickstart = f"""
+<section class="card span3"><h2>Quickstart</h2>
 <p class="muted">Empat langkah sampai pembayaran QRIS Anda terdeteksi otomatis:
 HP Android di toko membaca notifikasi "pembayaran diterima" dari aplikasi
 merchant (DANA, GoPay Merchant, dll.), lalu server mencocokkannya dengan
@@ -1164,35 +1361,125 @@ tagihan dan menandainya lunas.</p>
 aria-valuemax="100" aria-label="Kemajuan Quickstart"><i style="width:{pct}%"></i></span></div>
 <div class="qs-steps">
 {qs_step(core_done[0], 1, "Tambahkan QRIS toko Anda",
-         "Unggah foto/screenshot QRIS statis dari aplikasi merchant Anda — "
+         "Unggah foto atau screenshot QRIS statis dari aplikasi merchant Anda; "
          "payload terbaca otomatis di browser.", "/qris", "Tambah QRIS")}
 {qs_step(core_done[1], 2, "Hubungkan HP listener",
          "Pasang aplikasi QRISTrack di HP toko, buat kode pairing, "
          "lalu pindai QR-nya dari aplikasi.", "/devices", "Hubungkan HP")}
 {qs_step(core_done[2], 3, "Buat tagihan pertama",
-         "Isi nominal, tunjukkan QR ke pembeli — pembayaran terdeteksi "
+         "Isi nominal dan tunjukkan QR ke pembeli. Pembayaran terdeteksi "
          "dan tercatat lunas otomatis.", "/invoices/new", "Buat tagihan")}
 {qs_step(False, 4, "Sambungkan sistem Anda (opsional)",
-         "Ambil API key dan atur webhook agar panel/toko online Anda "
+         "Ambil API key dan atur webhook agar panel atau toko online Anda "
          "langsung tahu saat pembayaran lunas. Lihat menu Dokumentasi API "
          "untuk contohnya.", "/settings", "Buka Pengaturan")}
-</div>"""
-    stats_html = f"""
-<div class="grid">
-<div class="card"><span class="stat-ico">{_ICON_WALLET}</span><div class="muted">Lunas hari ini</div><div class="stat">{rp(stats['paid_today'])}</div><div class="muted">{stats['paid_count']} transaksi</div></div>
-<div class="card"><span class="stat-ico">{_ICON_CLOCK}</span><div class="muted">Menunggu pembayaran</div><div class="stat">{stats['pending']}</div><div class="muted">tagihan belum dibayar</div></div>
-<div class="card"><span class="stat-ico">{_ICON_PHONE}</span><div class="muted">HP listener aktif</div><div class="stat">{stats['devices_online']}/{stats['devices']}</div><div class="muted">terhubung dalam 7 menit terakhir</div></div>
-</div>"""
-    tables_html = f"""
-<div class="card"><h3>Tagihan terakhir</h3>{inv_body}
-<p><a class="btn" href="/invoices/new">+ Buat tagihan</a></p></div>
-<div class="card"><h3>Notifikasi terakhir</h3>
-<p class="muted">Notifikasi pembayaran yang dibaca HP listener dari aplikasi merchant.</p>
-{ev_body}</div>"""
-    content = ("<h2>Quickstart</h2>" + stats_html + steps + tables_html
-               if done_count == 3
-               else steps + stats_html + tables_html)
-    return layout("Quickstart", session, content
+</div></section>"""
+
+    # Kartu sapaan: ajakan menuju langkah yang paling berguna sekarang.
+    if done_count < 3:
+        cta_href, cta = (("/qris", "Tambah QRIS"), ("/devices", "Hubungkan HP"),
+                         ("/invoices/new", "Buat tagihan"))[current - 1]
+        hello_text = (f"Selesaikan {3 - done_count} langkah lagi agar pembayaran "
+                      f"QRIS terdeteksi otomatis.")
+    else:
+        cta_href, cta = "/invoices/new", "Buat tagihan"
+        hello_text = (f"{stats['pending']} tagihan sedang menunggu pembayaran."
+                      if stats['pending'] else
+                      "Tidak ada tagihan yang menunggu pembayaran.")
+    hello = f"""
+<section class="card span2 hello"><div><h2>{_greeting()}, {esc(session['merchant_name'])}</h2>
+<p>{hello_text}</p><a class="btn" href="{cta_href}">{cta} →</a></div>{_COUNTER_ART}</section>"""
+
+    # Sorotan: pendapatan 7 hari vs 7 hari sebelumnya + konversi 30 hari.
+    daily = stats.get("daily") or []
+    last7 = sum(d[1] for d in daily[-7:])
+    prev7 = sum(d[1] for d in daily[-14:-7])
+    paid30, done30 = stats.get("paid_30d", 0), stats.get("done_30d", 0)
+    if done30:
+        conv = paid30 / done30
+        conv_html = (_tick_bar(conv) + "<div class='legend'>"
+                     f"<span><i></i>Lunas {round(conv * 100)}% dari tagihan selesai</span>"
+                     "<span><i class='t3'></i>Kedaluwarsa atau batal</span></div>")
+    else:
+        conv_html = (_tick_bar(0) + "<div class='legend'><span>Belum ada tagihan "
+                     "selesai dalam 30 hari terakhir.</span></div>")
+    sorotan = f"""
+<section class="card"><div class="card-h"><h3>{_ICON_BULB}Sorotan</h3></div>
+<div class="hl-label">Pendapatan 7 hari</div><div class="hl-value">{rp(last7)}</div>
+{_change(last7, prev7, "dari 7 hari sebelumnya")}{conv_html}</section>"""
+
+    offline = stats['devices'] - stats['devices_online']
+    dev_badge = (f" <span class='badge offline'>{offline} offline</span>"
+                 if offline > 0 else "")
+    stat_cards = f"""
+<div class="card stat-card"><div><span class="stat-ico">{_ICON_CLOCK}</span><div class="stat-label">Menunggu pembayaran</div><div class="stat">{stats['pending']}</div><div class="muted">tagihan belum dibayar</div></div>
+<a class="btn ghost sm" href="/invoices">Lihat tagihan →</a></div>
+<div class="card stat-card"><div><span class="stat-ico">{_ICON_PHONE}</span><div class="stat-label">HP listener aktif</div><div class="stat">{stats['devices_online']}/{stats['devices']}</div>{dev_badge}<div class="muted">terhubung dalam 7 menit terakhir</div></div>
+<a class="btn ghost sm" href="/devices">Lihat perangkat →</a></div>
+<div class="card stat-card"><div><span class="stat-ico">{_ICON_WALLET}</span><div class="stat-label">Lunas hari ini</div><div class="stat">{rp(stats['paid_today'])}</div><div class="muted">{stats['paid_count']} transaksi</div></div>
+<a class="btn ghost sm" href="/analytics">Lihat analitik →</a></div>"""
+
+    chart_body = (_revenue_chart(daily) if daily else _empty_state(
+        _ICON_TREND, "Belum ada data pendapatan",
+        "Grafik terisi setelah ada tagihan yang lunas."))
+    chart = f"""
+<section class="card span2"><div class="card-h"><h3>{_ICON_TREND}Pendapatan 14 hari</h3>
+<a class="btn ghost sm" href="/analytics">Analitik</a></div>
+<div class="hl-label">Total lunas</div><div class="hl-value">{rp(sum(d[1] for d in daily))}</div>
+<div class="chg-row">{sum(d[2] for d in daily)} transaksi lunas</div>{chart_body}</section>"""
+
+    out = stats.get("outcomes") or {}
+    n_paid = out.get("paid", 0) + out.get("paid_late", 0)
+    n_unmatched = out.get("unmatched", 0)
+    n_other = sum(out.values()) - n_paid - n_unmatched
+    n_total = n_paid + n_unmatched + n_other
+    parts = (("Lunas", n_paid, "t1"), ("Tidak cocok", n_unmatched, "t2"),
+             ("Lainnya", n_other, "t3"))
+    part_rows = "".join(
+        f"<tr><td><span class='mk {tone}'></span>{label}</td><td>{n}</td>"
+        f"<td>{round(n * 100 / n_total) if n_total else 0}%</td></tr>"
+        for label, n, tone in parts)
+    breakdown = f"""
+<section class="card"><div class="card-h"><h3>{_ICON_PIE}Notifikasi 30 hari</h3></div>
+<div class="dial-box">{_tick_dial([n for _, n, _ in parts])}
+<div class="dial-c"><span>Total notifikasi</span><b>{n_total}</b></div></div>
+<table class="breakdown"><caption class="sr-only">Notifikasi 30 hari menurut hasil</caption>{part_rows}</table></section>"""
+
+    def _ev_amount(e):
+        return rp(e['amount']) if e['amount'] is not None else 'Nominal tidak terbaca'
+
+    ev_rows = "".join(
+        f"<div class='list-row'><span class='list-ico'>{_ICON_BELL}</span>"
+        f"<div class='list-main'><b>{_ev_amount(e)}</b>"
+        f"<span>{esc(e['pkg'])} · {ago(e['received_at']) or ts(e['received_at'])}</span></div>"
+        f"{outcome_badge(e['outcome'])}</div>"
+        for e in events[:5])
+    ev_body = (f"<div class='list'>{ev_rows}</div>" if ev_rows else _empty_state(
+        _ICON_BELL, "Belum ada notifikasi",
+        "Notifikasi muncul setelah HP listener terhubung dan ada pembayaran masuk."))
+    notif = f"""
+<section class="card"><div class="card-h"><h3>{_ICON_BELL}Notifikasi terakhir</h3></div>
+{ev_body}
+<div class="card-f"><a class="btn ghost" href="/events">Lihat semua notifikasi</a></div></section>"""
+
+    inv_rows = "".join(
+        f"<tr><td><a href='/invoices/{i['id']}'>{esc(i['description'] or i['id'][:8])}</a>"
+        f"<span class='sub'>{ts(i['created_at'])}</span></td>"
+        f"<td>{rp(i['payable'])}</td><td>{status_badge(i['status'])}</td></tr>"
+        for i in invoices)
+    inv_body = (f"<table><tr><th scope=\"col\">Tagihan</th><th scope=\"col\">Nominal bayar</th>"
+                f"<th scope=\"col\">Status</th></tr>{inv_rows}</table>"
+                if inv_rows else _empty_state(
+                    _ICON_LIST, "Belum ada tagihan",
+                    "Tagihan yang Anda buat akan tampil di sini beserta statusnya.",
+                    "/invoices/new", "+ Buat tagihan pertama"))
+    inv_card = f"""
+<section class="card span2"><div class="card-h"><h3>{_ICON_LIST}Tagihan terakhir</h3>
+<a class="btn ghost sm" href="/invoices/new">+ Buat tagihan</a></div>{inv_body}</section>"""
+
+    content = (banner + "<div class='dash'>" + hello + sorotan + quickstart
+               + chart + breakdown + stat_cards + notif + inv_card + "</div>")
+    return layout("Dasbor", session, content
         + _poll_script({i["id"]: i["status"] for i in invoices}, "/invoices?format=json"))
 
 
@@ -2394,25 +2681,6 @@ uji di bawah untuk memastikan pola bekerja sebelum disimpan.</p>
 
 def analytics_page(session, daily: list, conversion: float, avg_paid: int,
                    uptime: float, paid_30d: int, total_30d: int) -> str:
-    max_total = max([d[1] for d in daily] + [1])
-    bars = ""
-    for label, total, count in daily:
-        height = int(120 * total / max_total)
-        bars += (f"<div style='flex:1;text-align:center'>"
-                 f"<div style='background:var(--brand-2);height:{height}px;border-radius:4px 4px 0 0'></div>"
-                 f"<div class='muted' style='font-size:11px'>{esc(label)}</div>"
-                 f"<div class='muted' style='font-size:11px'>{count}x</div></div>")
-    best = max(daily, key=lambda d: d[1]) if daily else ("-", 0, 0)
-    chart_label = (f"Grafik batang pendapatan harian 14 hari terakhir. "
-                   f"Hari tertinggi: {best[0]} sebesar {rp(best[1])} "
-                   f"dari {best[2]} transaksi.")
-    sr_rows = "".join(
-        f"<tr><td>{esc(label)}</td><td>{rp(total)}</td><td>{count}</td></tr>"
-        for label, total, count in daily)
-    sr_table = (f"<table class='sr-only'><caption>Pendapatan harian 14 hari "
-                f"terakhir</caption><tr><th scope=\"col\">Tanggal</th>"
-                f"<th scope=\"col\">Pendapatan</th><th scope=\"col\">Transaksi</th>"
-                f"</tr>{sr_rows}</table>")
     return layout("Analitik", session, f"""
 <div class="card"><h2>Analitik</h2>
 <p class="muted">Ringkasan kinerja pembayaran Anda: berapa yang lunas, berapa
@@ -2427,11 +2695,9 @@ tagihan yang berakhir dibayar (bukan kedaluwarsa/dibatalkan)</div></div>
 <div class="muted">persentase waktu HP listener online; di bawah 90% berarti HP
 sering mati/kehabisan baterai — pembayaran bisa terlambat terdeteksi</div></div>
 </div>
-<div class="card"><h3>Pendapatan harian — 14 hari terakhir</h3>
-<p class="muted">Tinggi batang = total rupiah lunas hari itu; angka di bawahnya
-= jumlah transaksi.</p>
-<div class="chart" role="img" aria-label="{esc(chart_label)}" style="display:flex;gap:4px;align-items:flex-end;height:150px">{bars}</div>
-{sr_table}</div>
+<div class="card"><h3>Pendapatan harian 14 hari terakhir</h3>
+<p class="muted">Tinggi batang = total rupiah lunas hari itu.</p>
+{_revenue_chart(daily, w=1100)}</div>
 <div class="card"><h3>Ekspor</h3>
 <p class="muted">Unduh semua tagihan sebagai berkas CSV untuk dibuka di Excel
 atau Google Sheets (mis. untuk pembukuan).</p>
