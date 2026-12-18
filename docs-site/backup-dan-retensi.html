@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup dan Retensi · QRISTrack Docs</title>
+<meta name="description" content="Backup otomatis database QRISTrack, cara restore, dan masa retensi data per tabel.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="backup-dan-retensi">
+<main id="konten">
+<article class="doc">
+
+<h1>Backup dan Retensi</h1>
+<p class="lead">Dengan SQLite bawaan, server membuat backup otomatis setiap hari tanpa perlu dihentikan. Halaman ini menjelaskan di mana backup disimpan, cara memulihkannya, dan berapa lama tiap jenis data disimpan.</p>
+
+<h2>Backup otomatis</h2>
+<p>Worker latar membuat backup <code>app.db</code> setiap 24 jam memakai SQLite online backup API, jadi aman saat server sedang melayani request.</p>
+<ul>
+<li>Nama berkas bertimestamp WIB: <code>app-YYYYMMDD-HHMMSS.db</code>.</li>
+<li>Disimpan di <code>BACKUP_DIR</code>. Bawaannya folder <code>backups</code> di samping berkas database, atau <code>/data/backups</code> di Docker.</li>
+<li>Setiap salinan diverifikasi dengan <code>PRAGMA integrity_check</code>.</li>
+<li>Hanya 14 salinan terbaru yang disimpan (<code>BACKUP_KEEP</code>).</li>
+</ul>
+<p>Atur jaraknya dengan <code>BACKUP_INTERVAL_HOURS</code>; nilai <code>0</code> mematikan backup otomatis.</p>
+
+<div class="callout warn">
+<p class="callout-t">Salin ke luar server</p>
+<p>Backup yang berada di volume yang sama tidak menolong bila disk atau volume itu hilang. Salin folder backup secara berkala ke tempat lain, misalnya penyimpanan cloud atau komputer di rumah.</p>
+</div>
+
+<h3>Backup manual</h3>
+<pre data-lang="bash"><code>python3 server/backup.py                 # buat backup sekarang
+python3 server/backup.py --list          # daftar backup
+python3 server/backup.py --verify FILE   # periksa satu berkas backup</code></pre>
+
+<h2>Restore</h2>
+<ol class="steps">
+<li><strong>Hentikan server</strong>Dengan Docker: <code>docker compose down</code>. HP listener menahan notifikasi di antreannya selama server mati.</li>
+<li><strong>Ganti berkas database</strong>Timpa <code>app.db</code> di volume dengan salinan backup. Hapus juga <code>app.db-wal</code> dan <code>app.db-shm</code> lama bila ada.</li>
+<li><strong>Nyalakan dan periksa</strong>Jalankan lagi (<code>docker compose up -d</code>), pastikan <code>GET /healthz</code> menjawab ok, lalu coba login ke dashboard.</li>
+</ol>
+<p>HP listener tidak perlu pairing ulang, karena secret perangkat ikut tersimpan di dalam backup.</p>
+
+<h2>Retensi</h2>
+<p>Sapuan tiap jam menghapus baris yang lebih tua dari masa retensinya. Penghapusan dilakukan per batch agar database tidak terkunci lama.</p>
+<table>
+<tr><th>Tabel</th><th>Bawaan</th><th>Catatan</th></tr>
+<tr><td><code>seen_signatures</code></td><td>30 hari</td><td>Tanda tangan request HP untuk anti-replay.</td></tr>
+<tr><td><code>idempotency_keys</code></td><td>7 hari</td><td>Kunci <code>Idempotency-Key</code> dari API.</td></tr>
+<tr><td><code>webhook_deliveries</code></td><td>90 hari</td><td>Hanya status final. Pengiriman yang masih menunggu retry tidak pernah dihapus.</td></tr>
+<tr><td><code>events</code></td><td>180 hari</td><td>Notifikasi pembayaran dari HP.</td></tr>
+<tr><td><code>api_events</code></td><td>180 hari</td><td>Event untuk webhook dan Events API.</td></tr>
+<tr><td><code>contact_messages</code></td><td>tidak dihapus</td><td>Pesan dari manusia dengan volume kecil.</td></tr>
+</table>
+<p>Ubah masa retensi lewat variabel <code>RETENTION_*_DAYS</code> di <a href="konfigurasi.html#retensi-data">Konfigurasi</a>. Nilai <code>0</code> berarti jangan hapus otomatis.</p>
+
+<h2>Mode Postgres</h2>
+<p>Bila memakai Postgres atau Supabase, backup berkas SQLite dimatikan dan server mencetak petunjuk sekali saat start. Gunakan skrip <code>pg_dump</code>; caranya ada di <a href="postgres-supabase.html#backup-postgres">Postgres dan Supabase</a>.</p>
+
+</article>
+</main>
+</body>
+</html>

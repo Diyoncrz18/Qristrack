@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QRIS dan Tagihan · QRISTrack Docs</title>
+<meta name="description" content="Menambahkan QRIS statis, membuat tagihan dengan kode unik, halaman bayar, link bayar, dan pembayaran yang tidak cocok.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="qris-dan-tagihan">
+<main id="konten">
+<article class="doc">
+
+<h1>QRIS dan Tagihan</h1>
+<p class="lead">QRISTrack mengubah QRIS statis milik Anda menjadi QR dinamis untuk tiap tagihan. Nominal yang unik membuat setiap pembayaran bisa dicocokkan ke tagihan yang benar secara otomatis.</p>
+
+<h2>Menambahkan QRIS statis</h2>
+<p>Buka menu <b>QRIS</b>, lalu tambahkan payload QRIS statis dari aplikasi merchant Anda. Payload bisa ditempel sebagai teks (diawali <code>000201</code>) atau dipindai langsung dari gambar QR. Server memeriksa format dan CRC-nya sebelum menyimpan.</p>
+<p>Satu akun bisa menyimpan lebih dari satu QRIS. Tagihan memakai QRIS aktif pertama, kecuali Anda memilih <code>qris_id</code> tertentu lewat API atau menyalakan rotasi.</p>
+<h3>Rotasi round-robin</h3>
+<p>Dengan strategi round-robin, tagihan digilir ke beberapa QRIS secara bergantian. Berguna untuk membagi beban atau batas transaksi harian antar-akun merchant.</p>
+
+<h2>Membuat tagihan</h2>
+<p>Tagihan bisa dibuat dari dashboard, dari <a href="rest-api.html">REST API</a>, dari SDK, atau dari asisten AI lewat <a href="sdk-dan-mcp.html#server-mcp">server MCP</a>. Setiap tagihan punya:</p>
+<ul>
+<li><b>Nominal</b> yang Anda minta, misalnya Rp50.000.</li>
+<li><b>Kode unik</b> Rp1 sampai Rp999 yang ditambahkan ke nominal. Total bayar menjadi misalnya Rp50.001. Kode dipilih agar tidak bentrok dengan tagihan lain yang sedang menunggu.</li>
+<li><b>QR dinamis</b> berisi total bayar, dibuat dari payload QRIS statis Anda.</li>
+<li><b>Masa berlaku</b> 15 menit secara bawaan. Lewat API bisa diatur 1 sampai 1440 menit dengan <code>expires_in_minutes</code>.</li>
+</ul>
+
+<div class="callout tip">
+<p class="callout-t">Minta pelanggan membayar persis</p>
+<p>Pencocokan memakai total bayar lengkap dengan kode unik. Bila pelanggan mengetik nominal sendiri dan membulatkannya, pembayaran akan tercatat sebagai tidak cocok.</p>
+</div>
+
+<h2>Status tagihan</h2>
+<table>
+<tr><th>Status</th><th>Arti</th></tr>
+<tr><td><code>pending</code></td><td>Menunggu pembayaran. Ditampilkan sebagai Menunggu.</td></tr>
+<tr><td><code>paid</code></td><td>Notifikasi pembayaran yang cocok sudah diterima. Ditampilkan sebagai Lunas.</td></tr>
+<tr><td><code>expired</code></td><td>Masa berlaku habis sebelum ada pembayaran yang cocok.</td></tr>
+<tr><td><code>cancelled</code></td><td>Dibatalkan dari dashboard atau API sebelum dibayar.</td></tr>
+</table>
+<p>Halaman <b>Tagihan</b> menyediakan tab per status, paginasi 25 tagihan per halaman, dan tombol <b>Unduh CSV</b>. Daftar memperbarui dirinya sendiri, jadi tagihan yang baru lunas langsung berganti status tanpa memuat ulang halaman.</p>
+
+<h2>Halaman bayar</h2>
+<p>Setiap tagihan punya halaman bayar publik di <code>/pay/{id}</code> (dikembalikan API sebagai <code>pay_url</code>). Halaman ini menampilkan QR, total bayar, dan sisa waktu, lalu berganti menjadi status lunas begitu pembayaran terdeteksi. Warna merek dan logo bisa diatur di Pengaturan.</p>
+<p>Anda bebas memakai halaman ini atau menampilkan QR sendiri dari <code>qr_string</code> di aplikasi Anda.</p>
+
+<h2>Link bayar</h2>
+<p>Menu <b>Link Bayar</b> membuat URL publik <code>/l/{slug}</code> yang bisa dibagikan di WhatsApp, Instagram, atau bio toko. Pembeli mengisi nominal sendiri, lalu diarahkan ke halaman bayar dengan QRIS dinamis. Cocok untuk donasi, titipan, atau pembayaran tanpa keranjang belanja.</p>
+
+<h2>Pembayaran yang tidak cocok</h2>
+<p>Notifikasi pembayaran yang tidak cocok dengan tagihan mana pun tercatat sebagai <b>unmatched</b> dan memicu event <code>payment.unmatched</code>. Penyebab umumnya: pelanggan membayar nominal yang berbeda, atau membayar setelah tagihan kedaluwarsa.</p>
+<p>Dari menu <b>Notifikasi</b>, pembayaran itu bisa dipasangkan secara manual ke tagihan yang masih menunggu.</p>
+
+<h2>Mode uji</h2>
+<p>Tagihan yang dibuat dengan API key mode uji (<code>qris_test_…</code>) diberi penanda <b>Uji</b> di dashboard dan bisa dilunasi tanpa pembayaran sungguhan lewat endpoint <code>simulate</code>. Lihat <a href="rest-api.html#mode-uji">REST API</a>.</p>
+
+<h2>Analitik</h2>
+<p>Menu <b>Analitik</b> menampilkan grafik pendapatan 14 hari, konversi 30 hari, rata-rata transaksi, uptime HP listener, dan ekspor CSV.</p>
+
+</article>
+</main>
+</body>
+</html>

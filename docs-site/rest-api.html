@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REST API · QRISTrack Docs</title>
+<meta name="description" content="REST API v2 QRISTrack: autentikasi, membuat dan membaca tagihan, idempotensi, paginasi, error, mode uji, dan API listener.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="rest-api">
+<main id="konten">
+<article class="doc">
+
+<h1>REST API</h1>
+<p class="lead">REST API v2 dipakai POS, toko online, atau bot untuk membuat tagihan dan membaca statusnya. API ini mengikuti standar modern: OpenAPI 3.1, error RFC 9457, <code>Idempotency-Key</code>, cursor pagination, dan ETag.</p>
+
+<div class="callout tip">
+<p class="callout-t">Dokumentasi interaktif</p>
+<p>Setiap server menyajikan Swagger UI di <code>/api/docs</code> dan spesifikasi mesin di <code>/api/v2/openapi.json</code>. Menu <b>Dokumentasi API</b> di dashboard menampilkan contoh yang sudah terisi alamat server dan API key Anda.</p>
+</div>
+
+<h2>Autentikasi</h2>
+<p>Ambil API key dari menu <b>Pengaturan</b>, lalu kirim di salah satu header berikut:</p>
+<pre data-lang="http"><code>X-API-Key: qris_…
+Authorization: Bearer qris_…</code></pre>
+<p>API key bisa diberi scope sesuai kebutuhan. Kunci berawalan <code>qris_test_…</code> bekerja dalam <a href="#mode-uji">mode uji</a>. Batas request 120 per menit per kunci; header <code>RateLimit-Limit</code> dan <code>RateLimit-Remaining</code> menunjukkan sisanya, dan request yang melewati batas dijawab <code>429</code>.</p>
+
+<h2>Membuat tagihan</h2>
+<pre data-lang="bash"><code>curl -X POST https://server-anda/api/v2/invoices \
+  -H "X-API-Key: qris_…" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-123" \
+  -d '{"amount": 50000, "description": "Order #123", "reference_id": "INV-123"}'</code></pre>
+<p>Jawaban <code>201 Created</code> dengan header <code>Location: /api/v2/invoices/&lt;id&gt;</code>:</p>
+<pre data-lang="json"><code>{
+  "id": "…",
+  "amount": 50000,
+  "unique_code": 1,
+  "payable": 50001,
+  "currency": "IDR",
+  "status": "pending",
+  "qr_string": "000201…",
+  "pay_url": "https://server-anda/pay/…",
+  "expires_at": "…Z"
+}</code></pre>
+<p>Tampilkan QR dari <code>qr_string</code> di aplikasi Anda, atau arahkan pelanggan ke <code>pay_url</code>.</p>
+
+<h3>Isi request</h3>
+<table>
+<tr><th>Field</th><th>Tipe</th><th>Keterangan</th></tr>
+<tr><td><code>amount</code></td><td>integer, wajib</td><td>Nominal dalam rupiah, tanpa kode unik.</td></tr>
+<tr><td><code>description</code></td><td>string</td><td>Keterangan tagihan, maksimal 255 karakter.</td></tr>
+<tr><td><code>reference_id</code></td><td>string</td><td>ID order dari sistem Anda, maksimal 255 karakter. Bisa dipakai untuk menyaring daftar tagihan.</td></tr>
+<tr><td><code>expires_in_minutes</code></td><td>integer</td><td>Masa berlaku 1 sampai 1440 menit. Bawaan 15.</td></tr>
+<tr><td><code>require_detection</code></td><td>boolean</td><td>Tolak dengan <code>409 detection_offline</code> bila tidak ada HP listener online dalam 7 menit terakhir.</td></tr>
+<tr><td><code>expected_nmid</code></td><td>string</td><td>Tolak dengan <code>409 nmid_mismatch</code> bila NMID QRIS tidak cocok.</td></tr>
+<tr><td><code>qris_id</code></td><td>string</td><td>Akun QRIS yang dipakai. Kosongkan untuk akun aktif pertama.</td></tr>
+</table>
+
+<h2>Membaca dan membatalkan</h2>
+<pre data-lang="bash"><code># daftar tagihan, terbaru dulu
+curl "https://server-anda/api/v2/invoices?limit=20&amp;status=pending" -H "X-API-Key: qris_…"
+
+# satu tagihan; jawab 304 bila belum berubah sejak ETag terakhir
+curl https://server-anda/api/v2/invoices/&lt;id&gt; -H "X-API-Key: qris_…" -H "If-None-Match: &lt;etag&gt;"
+
+# batalkan tagihan yang masih pending
+curl -X POST https://server-anda/api/v2/invoices/&lt;id&gt;/cancel -H "X-API-Key: qris_…"</code></pre>
+
+<h3>Paginasi</h3>
+<p>Daftar tagihan menerima <code>limit</code> (1 sampai 100, bawaan 20), <code>status</code>, dan <code>reference_id</code>. Untuk halaman berikutnya, kirim <code>cursor</code> dengan nilai dari <code>pagination.next_cursor</code> jawaban sebelumnya. Nilai <code>null</code> berarti sudah halaman terakhir.</p>
+
+<h2>Idempotensi</h2>
+<p>Kirim header <code>Idempotency-Key</code> yang unik per order saat membuat tagihan. Bila request yang sama terkirim ulang karena timeout atau retry, server mengembalikan tagihan yang sama alih-alih membuat tagihan ganda. Kunci disimpan 7 hari (lihat <code>RETENTION_IDEMPOTENCY_KEYS_DAYS</code>).</p>
+
+<h2>Error</h2>
+<p>Semua error memakai format RFC 9457 dengan tipe konten <code>application/problem+json</code>. Field <code>code</code> stabil dan aman dipakai dalam logika program; <code>title</code> dan <code>detail</code> ditujukan untuk manusia.</p>
+<pre data-lang="json"><code>{
+  "type": "https://qrislistener.local/problems/detection_offline",
+  "title": "…",
+  "status": 409,
+  "detail": "…",
+  "instance": "/api/v2/invoices",
+  "code": "detection_offline"
+}</code></pre>
+<p>Pesan berbahasa Indonesia secara bawaan. Kirim <code>Accept-Language: en</code> untuk pesan berbahasa Inggris. Error validasi menyertakan daftar <code>errors</code> per field, dan setiap jawaban error membawa header <code>X-Request-Id</code> untuk pelacakan.</p>
+
+<h2>Mode uji</h2>
+<p>API key <code>qris_test_…</code> membuat tagihan uji yang ditandai <b>Uji</b> di dashboard (<code>livemode: false</code>). Tagihan uji bisa dilunasi tanpa pembayaran sungguhan, jadi alur webhook bisa diuji dari awal sampai akhir:</p>
+<pre data-lang="bash"><code>curl -X POST https://server-anda/api/v2/invoices/&lt;id&gt;/simulate -H "X-API-Key: qris_test_…"</code></pre>
+
+<h2>Endpoint lain</h2>
+<table>
+<tr><th>Endpoint</th><th>Fungsi</th></tr>
+<tr><td><code>GET /api/v2/qris</code></td><td>Daftar akun QRIS merchant.</td></tr>
+<tr><td><code>GET /api/v2/devices</code></td><td>Daftar HP listener dan status online-nya.</td></tr>
+<tr><td><code>GET /api/v2/events</code></td><td>Event pembayaran dengan long-poll. Lihat <a href="webhook.html#events-api">Webhook dan Events</a>.</td></tr>
+</table>
+
+<h2>API v1 (lama)</h2>
+<p>API v1 tetap tersedia untuk integrasi lama, tetapi integrasi baru sebaiknya memakai v2.</p>
+<pre data-lang="bash"><code>curl -X POST https://server-anda/api/v1/invoices \
+  -H "X-API-Key: qris_…" -H "Content-Type: application/json" \
+  -d '{"amount": 50000, "description": "Order #123"}'
+# -> {"payment": {"id": "…", "payable": 50001, "qrString": "000201…", …}}</code></pre>
+
+<h2>API listener (HMAC)</h2>
+<p>Bagian ini hanya perlu dibaca bila Anda membuat aplikasi listener sendiri. Semua request dari HP, selain pairing, ditandatangani:</p>
+<pre data-lang="http"><code>X-KQ-Device:    &lt;deviceId&gt;
+X-KQ-Timestamp: &lt;unix detik&gt;
+X-KQ-Signature: hex(HMAC-SHA256(secret, timestamp + "\n" + METHOD + "\n" + path + "\n" + body))</code></pre>
+<p>Server menolak timestamp di luar ±300 detik dan tanda tangan yang pernah dipakai (anti-replay). Endpoint yang tersedia:</p>
+<table>
+<tr><th>Endpoint</th><th>Fungsi</th></tr>
+<tr><td><code>POST /v1/listener/pair</code></td><td>Tukar kode pairing dengan identitas dan secret perangkat.</td></tr>
+<tr><td><code>POST /v1/listener/events</code></td><td>Kirim notifikasi pembayaran, maksimal 50 per batch atau 48 KiB.</td></tr>
+<tr><td><code>POST /v1/listener/heartbeat</code></td><td>Tanda HP masih hidup.</td></tr>
+<tr><td><code>POST /v1/listener/check</code></td><td>Cari nominal di riwayat pembayaran 30 hari terakhir.</td></tr>
+<tr><td><code>GET|POST /v1/listener/invoices</code></td><td>Daftar atau buat tagihan dari HP.</td></tr>
+<tr><td><code>POST /v1/listener/invoices/{id}/mark-paid</code></td><td>Tandai lunas secara manual dari HP.</td></tr>
+</table>
+<p>Rincian protokolnya ada di <code>BLUEPRINT.md</code> bagian 3 di repositori.</p>
+
+</article>
+</main>
+</body>
+</html>

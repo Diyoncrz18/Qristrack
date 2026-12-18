@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webhook dan Events · QRISTrack Docs</title>
+<meta name="description" content="Webhook QRISTrack berformat Standard Webhooks: daftar event, verifikasi tanda tangan, retry, dan Events API long-poll.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="webhook">
+<main id="konten">
+<article class="doc">
+
+<h1>Webhook dan Events</h1>
+<p class="lead">Begitu tagihan lunas, kedaluwarsa, atau HP listener berubah status, QRISTrack mengirim event ke sistem Anda. Pilih webhook bila server Anda punya URL publik, atau Events API bila tidak.</p>
+
+<h2>Format</h2>
+<p>Webhook memakai format <b>Standard Webhooks</b>. Setiap request <code>POST</code> membawa tiga header:</p>
+<pre data-lang="http"><code>webhook-id:        evt_…
+webhook-timestamp: 1765531872
+webhook-signature: v1,&lt;base64&gt;</code></pre>
+<p>Isinya JSON seperti ini:</p>
+<pre data-lang="json"><code>{
+  "id": "evt_…",
+  "type": "payment.paid",
+  "livemode": true,
+  "created_at": "2026-12-01T09:31:12Z",
+  "data": {
+    "invoice": { "id": "…", "payable": 50001, "status": "paid", "…": "…" }
+  }
+}</code></pre>
+
+<h2>Daftar event</h2>
+<table>
+<tr><th>Event</th><th>Dikirim saat</th></tr>
+<tr><td><code>payment.paid</code></td><td>Notifikasi pembayaran cocok dengan tagihan dan tagihan menjadi lunas.</td></tr>
+<tr><td><code>payment.expired</code></td><td>Tagihan melewati masa berlaku tanpa pembayaran.</td></tr>
+<tr><td><code>payment.cancelled</code></td><td>Tagihan dibatalkan dari dashboard atau API.</td></tr>
+<tr><td><code>payment.unmatched</code></td><td>Ada pembayaran masuk yang tidak cocok dengan tagihan mana pun.</td></tr>
+<tr><td><code>device.online</code></td><td>HP listener kembali berkontak dengan server.</td></tr>
+<tr><td><code>device.offline</code></td><td>HP listener tidak berkontak lebih dari 7 menit.</td></tr>
+</table>
+
+<h2>Mengatur endpoint</h2>
+<p>Di <b>Pengaturan</b>, tambahkan sampai 5 endpoint per akun. Tiap endpoint punya secret <code>whsec_…</code> sendiri dan filter event sendiri, jadi misalnya sistem kasir hanya menerima <code>payment.paid</code> sedangkan sistem pemantauan menerima <code>device.offline</code>.</p>
+<p>Secret bisa dirotasi kapan saja. Selama 24 jam setelah rotasi, secret lama tetap ikut menandatangani, sehingga Anda punya waktu memperbarui server tanpa kehilangan event.</p>
+
+<h2>Verifikasi tanda tangan</h2>
+<p>Selalu verifikasi sebelum mempercayai isi webhook. Rumusnya:</p>
+<pre data-lang="text"><code>key       = base64_decode(secret tanpa awalan "whsec_")
+signature = "v1," + base64(HMAC-SHA256(key, webhook-id + "." + webhook-timestamp + "." + body))</code></pre>
+<p>Header <code>webhook-signature</code> bisa memuat beberapa tanda tangan dipisah spasi (misalnya selama masa rotasi). Terima request bila salah satunya cocok, bandingkan dengan fungsi waktu-konstan, dan tolak timestamp yang selisihnya lebih dari 5 menit.</p>
+
+<h3>Python</h3>
+<pre data-lang="python"><code>import base64, hashlib, hmac, json, time
+
+def verifikasi_webhook(secret: str, headers: dict, body: bytes) -&gt; dict:
+    msg_id = headers["webhook-id"]
+    ts = headers["webhook-timestamp"]
+    if not ts.isdigit() or abs(time.time() - int(ts)) &gt; 300:
+        raise ValueError("timestamp basi")
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    mac = hmac.new(key, f"{msg_id}.{ts}.".encode() + body, hashlib.sha256)
+    expected = "v1," + base64.b64encode(mac.digest()).decode()
+    if not any(hmac.compare_digest(sig, expected)
+               for sig in headers.get("webhook-signature", "").split()):
+        raise ValueError("tanda tangan tidak sah")
+    return json.loads(body)</code></pre>
+
+<h3>Node.js</h3>
+<p>SDK Node sudah menyediakan fungsi ini. Pastikan Anda memberikan <b>body mentah</b>, bukan JSON yang sudah di-parse ulang:</p>
+<pre data-lang="js"><code>const { QrisListener } = require('./qris-listener');
+
+app.post('/webhook/qris', express.raw({ type: 'application/json' }), (req, res) =&gt; {
+  try {
+    const event = QrisListener.verifyWebhook(process.env.QRIS_WEBHOOK_SECRET, req.headers, req.body);
+    if (event.type === 'payment.paid') {
+      // tandai order lunas berdasarkan event.data.invoice
+    }
+    res.sendStatus(200);
+  } catch (e) {
+    res.sendStatus(403);
+  }
+});</code></pre>
+<p>Contoh PHP ada di <a href="sdk-dan-mcp.html#php">SDK dan MCP</a>.</p>
+
+<h2>Pengiriman ulang</h2>
+<p>Jawab dengan status 2xx secepatnya. Bila endpoint gagal atau tidak menjawab, QRISTrack mencoba lagi dengan jeda yang makin panjang selama sekitar 3 hari. Karena itu proses event secara idempoten: gunakan <code>id</code> event untuk mengabaikan event yang sudah pernah diproses.</p>
+<p>Menu <b>Log Webhook</b> menampilkan setiap pengiriman beserta diagnosisnya, tombol <b>replay</b> untuk mengirim ulang, dan tombol tes kirim per endpoint.</p>
+
+<div class="callout note">
+<p class="callout-t">Header lama</p>
+<p>Demi kompatibilitas dengan integrasi qris-listener lama, setiap webhook juga membawa header <code>X-KQ-*</code>. Integrasi baru cukup memakai header Standard Webhooks.</p>
+</div>
+
+<h2>Events API</h2>
+<p>Tidak punya URL publik, misalnya karena server Anda di jaringan rumah? Ambil event dengan long-poll:</p>
+<pre data-lang="bash"><code>curl "https://server-anda/api/v2/events?after=&lt;evt_id&gt;&amp;types=payment.paid&amp;wait=30" \
+  -H "X-API-Key: qris_…"</code></pre>
+<p>Request menunggu sampai 30 detik sampai ada event baru. Simpan <code>id</code> event terakhir yang diproses dan kirim sebagai <code>after</code> pada request berikutnya. Event disimpan selama 30 hari. SDK Node dan PHP menyediakan iterator <code>events()</code> yang mengurus perulangan ini.</p>
+
+</article>
+</main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalasi · QRISTrack Docs</title>
+<meta name="description" content="Menjalankan server QRISTrack dengan Docker atau Python, menyiapkan HTTPS, dan membangun APK Android.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="instalasi">
+<main id="konten">
+<article class="doc">
+
+<h1>Instalasi</h1>
+<p class="lead">Server QRISTrack hanya butuh Python dari standard library, jadi bisa jalan di VPS kecil, server rumahan, atau host Docker. Halaman ini membawa Anda dari nol sampai dashboard siap dipakai.</p>
+
+<h2>Kebutuhan</h2>
+<ul>
+<li><b>Server</b> yang hidup terus: Docker, atau Python 3.12 (image Docker memakai <code>python:3.12-slim</code>).</li>
+<li><b>Domain dengan HTTPS</b> untuk produksi. Aplikasi Android mengunci host API yang dipakai saat pairing.</li>
+<li><b>HP Android 8.0 ke atas</b> yang menerima notifikasi pembayaran dari aplikasi merchant Anda.</li>
+<li><b>Payload QRIS statis</b> milik usaha Anda, dari aplikasi merchant.</li>
+</ul>
+
+<div class="callout note">
+<p class="callout-t">Serverless tidak didukung</p>
+<p>Vercel dan platform serverless sejenis tidak cocok. Server menjalankan worker latar tiap 2 detik, long-poll 30 detik, dan menyimpan sebagian state di memori. Gunakan VPS, server rumahan dengan tunnel, atau host Docker.</p>
+</div>
+
+<h2>Dengan Docker</h2>
+<p>Cara paling cepat. Dari akar repositori:</p>
+<pre data-lang="bash"><code>cp .env.example .env        # sesuaikan ALLOW_REGISTRATION bila perlu
+docker compose up -d --build</code></pre>
+<p>Buka <code>http://localhost:8791</code>. Berkas <code>docker-compose.yml</code> sengaja mengikat port hanya ke <code>127.0.0.1:8791</code>, jadi reverse proxy HTTPS menjadi satu-satunya pintu publik. Database dan backup tersimpan di volume <code>/data</code>.</p>
+
+<h2>Tanpa Docker</h2>
+<pre data-lang="bash"><code>cd server
+DB_PATH=/var/lib/qris/app.db python3 main.py     # port 8791
+python3 test_e2e.py                              # uji end-to-end</code></pre>
+<p>Tanpa <code>DB_PATH</code>, database dibuat sebagai <code>app.db</code> di folder <code>server</code>. Untuk mode Postgres, pasang dulu dependensinya dengan <code>pip install -r server/requirements.txt</code>; lihat <a href="postgres-supabase.html">Postgres dan Supabase</a>.</p>
+
+<h2>Menyiapkan HTTPS</h2>
+<p>Letakkan server di belakang reverse proxy yang menangani sertifikat TLS. Contoh dengan Caddy, yang mengurus sertifikat secara otomatis:</p>
+<pre data-lang="Caddyfile"><code>qris.domainanda.id {
+  reverse_proxy 127.0.0.1:8791
+}</code></pre>
+<p>Server membaca header <code>Host</code> dan <code>X-Forwarded-Proto</code> dari proxy untuk membentuk alamat publik, termasuk alamat yang terisi otomatis di QR pairing.</p>
+
+<h2>Akun pertama</h2>
+<p>Buka dashboard, lalu daftar akun merchant di <code>/register</code>. Akun pertama selalu boleh dibuat selama database masih kosong. Setelah itu pendaftaran tertutup otomatis karena <code>ALLOW_REGISTRATION</code> bawaannya <code>0</code>. Ubah menjadi <code>1</code> hanya bila Anda memang ingin pendaftaran terbuka untuk siapa pun.</p>
+
+<h2>Langkah awal di dashboard</h2>
+<ol class="steps">
+<li><strong>QRIS</strong>Tambahkan payload QRIS statis Anda. Bisa ditempel sebagai teks atau dipindai dari gambar QR.</li>
+<li><strong>Perangkat</strong>Buat kode pairing dan masukkan di aplikasi QRISTrack. Panduannya ada di <a href="menghubungkan-hp.html">Menghubungkan HP</a>.</li>
+<li><strong>Tagihan</strong>Buat tagihan uji dengan nominal kecil, misalnya Rp100, lalu bayar untuk memastikan semuanya tersambung.</li>
+<li><strong>Pengaturan</strong>Isi URL webhook dan salin API key untuk POS atau website Anda.</li>
+</ol>
+
+<h2>Membangun APK Android</h2>
+<p>Butuh JDK 17 dan Android SDK 35. Dari folder <code>android</code>:</p>
+<pre data-lang="bash"><code>./gradlew assembleDebug    # APK: app/build/outputs/apk/debug/app-debug.apk</code></pre>
+<p>Pasang APK di HP toko, lalu ikuti <a href="menghubungkan-hp.html">Menghubungkan HP</a>. Detail fitur dan izin aplikasi ada di <code>android/README.md</code>.</p>
+
+<h2>Memastikan server sehat</h2>
+<p>Endpoint <code>GET /healthz</code> menjawab ok selama proses server hidup. Endpoint ini tidak menyentuh database, jadi untuk memastikan koneksi database tetap coba login ke dashboard.</p>
+<pre data-lang="bash"><code>curl https://qris.domainanda.id/healthz</code></pre>
+
+</article>
+</main>
+</body>
+</html>

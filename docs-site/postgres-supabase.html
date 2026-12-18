@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postgres dan Supabase · QRISTrack Docs</title>
+<meta name="description" content="Menjalankan QRISTrack dengan Postgres atau Supabase: persiapan role dan skema, pemeriksaan keamanan, migrasi dari SQLite, dan backup.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="postgres-supabase">
+<main id="konten">
+<article class="doc">
+
+<h1>Postgres dan Supabase</h1>
+<p class="lead">Bawaan server adalah SQLite, dan tanpa <code>DATABASE_URL</code> perilakunya tidak berubah sama sekali. Pakai Postgres bila Anda ingin database terkelola seperti Supabase, dengan backup yang terpisah dari mesin server.</p>
+
+<div class="callout note">
+<p class="callout-t">Supabase hanya mengganti database</p>
+<p>Server QRISTrack tetap perlu proses yang berjalan terus di VPS atau server Anda. Supabase tidak menggantikan server.</p>
+</div>
+
+<h2>Mengaktifkan mode Postgres</h2>
+<p>Pasang dependensinya (image Docker sudah memasangnya), lalu isi <code>DATABASE_URL</code>:</p>
+<pre data-lang="bash"><code>pip install -r server/requirements.txt
+export DATABASE_URL='postgresql://qris_app.&lt;project-ref&gt;:&lt;password&gt;@&lt;host&gt;:5432/postgres?sslmode=require'
+python3 server/main.py</code></pre>
+<p>Saat start, server membuat 16 tabel di skema <code>DB_SCHEMA</code> (bawaan <code>qris</code>) dengan RLS aktif, dan mencabut hak <code>anon</code> serta <code>authenticated</code>.</p>
+
+<h2>Menyiapkan Supabase</h2>
+<ol class="steps">
+<li><strong>Buat proyek</strong>Pilih region Southeast Asia (Singapore) agar dekat dengan server dan pengguna Anda.</li>
+<li><strong>Buat role dan skema</strong>Di SQL Editor, sebagai <code>postgres</code>, jalankan perintah di bawah. Ganti password dengan string acak.</li>
+<li><strong>Jangan ekspos skema</strong>Di Settings, API, pastikan <code>qris</code> <b>tidak</b> ada di daftar Exposed schemas. Tabel di sini berisi hash password dan secret perangkat.</li>
+<li><strong>Ambil connection string</strong>Salin connection string <b>Session pooler</b> (port 5432, IPv4) dari halaman Connect. Format user pooler (<code>qris_app.&lt;project-ref&gt;</code>) harus disalin dari sana, lalu tambahkan <code>?sslmode=require</code>.</li>
+<li><strong>Simpan di luar repo</strong>Misalnya di berkas <code>data/database-url.txt</code> pada folder data di samping repo. Jangan pernah di-commit.</li>
+</ol>
+<pre data-lang="sql"><code>CREATE ROLE qris_app LOGIN PASSWORD 'GANTI-DENGAN-PASSWORD-ACAK';
+GRANT qris_app TO postgres;  -- role postgres Supabase bukan superuser
+CREATE SCHEMA qris AUTHORIZATION qris_app;
+ALTER ROLE qris_app SET search_path = qris;</code></pre>
+
+<h2>Pemeriksaan keamanan</h2>
+<p>Setelah start pertama (supaya tabel sudah dibuat), jalankan dari folder <code>server</code>:</p>
+<pre data-lang="bash"><code>DATABASE_URL=... python3 -I check_supabase.py
+# opsional: SUPABASE_URL=... SUPABASE_ANON_KEY=... (uji Data API), EXPECTED_DB_ROLE, DB_SCHEMA</code></pre>
+<p>Setiap pemeriksaan dicetak <code>OK</code> atau <code>TEMUAN</code>: role bukan <code>qris_app</code> atau superuser, <code>anon</code>/<code>authenticated</code> punya akses ke skema, tabel tanpa RLS, tabel aplikasi di <code>public</code>, atau Data API menjawab 200 untuk <code>/rest/v1/invoices</code>. Kode keluar 0 bila semua aman, 1 bila ada temuan, 4 bila <code>DATABASE_URL</code> kosong. Perbaiki setiap temuan sebelum produksi.</p>
+
+<h2>Migrasi dari SQLite</h2>
+<ol class="steps">
+<li><strong>Hentikan server</strong>HP menahan notifikasi di antreannya selama server mati.</li>
+<li><strong>Cadangkan app.db</strong>Salin, misalnya ke <code>backups/pra-supabase-&lt;tanggal&gt;.db</code>.</li>
+<li><strong>Jalankan migrasi</strong>Dari folder <code>server</code>, dengan <code>DATABASE_URL</code> di environment (perintah di bawah).</li>
+<li><strong>Start dan verifikasi</strong>Login ke dashboard, pastikan tagihan lama tampil, heartbeat HP menggerakkan waktu "terakhir aktif" (paling lama 3 menit), dan <code>check_supabase.py</code> semua <code>OK</code>. Ingat bahwa <code>/healthz</code> tidak menyentuh database.</li>
+<li><strong>Tes Rp100</strong>Buat tagihan kecil lalu bayar. Status lunas seharusnya tampil di halaman paling lama 3 detik.</li>
+</ol>
+<pre data-lang="bash"><code>python3 -I migrate_sqlite_to_pg.py --sqlite /jalur/ke/app.db --yes</code></pre>
+<table>
+<tr><th>Kode keluar</th><th>Arti</th></tr>
+<tr><td><code>0</code></td><td>Berhasil dan jumlah baris terverifikasi.</td></tr>
+<tr><td><code>1</code></td><td>Galat database. Transaksi dibatalkan seluruhnya.</td></tr>
+<tr><td><code>2</code></td><td>Database tujuan tidak kosong.</td></tr>
+<tr><td><code>3</code></td><td>Verifikasi jumlah baris tidak cocok.</td></tr>
+<tr><td><code>4</code></td><td>Argumen salah atau <code>DATABASE_URL</code> kosong.</td></tr>
+</table>
+
+<h3>Kembali ke SQLite</h3>
+<p>Bila verifikasi gagal dan tidak bisa diperbaiki dalam 30 menit: hentikan server, kosongkan <code>DATABASE_URL</code> (misalnya ubah nama berkasnya menjadi <code>database-url.txt.off</code>), lalu start lagi. Server kembali memakai <code>app.db</code> yang tidak tersentuh selama peralihan. Pembayaran yang masuk selama mode Postgres hanya ada di Postgres, jadi cocokkan manual di dashboard.</p>
+<p>Agar trik ganti nama itu bekerja, skrip start harus memuat <code>DATABASE_URL</code> hanya bila berkasnya ada:</p>
+<pre data-lang="powershell"><code>$f = 'C:\jalur\ke\data\database-url.txt'
+if (Test-Path -LiteralPath $f) { $env:DATABASE_URL = (Get-Content -Raw -LiteralPath $f).Trim() }</code></pre>
+
+<div class="callout warn">
+<p class="callout-t">Migrasi berhenti karena karakter NUL</p>
+<p>Postgres menolak karakter <code>\x00</code> di kolom teks, sedangkan SQLite menyimpannya. Migrasi dibatalkan utuh dan pesan galat menyebut tabelnya. Bersihkan NUL pada <b>salinan</b> <code>app.db</code> (ganti dengan U+FFFD), lalu ulangi migrasi dengan salinan itu. Skrip lengkapnya ada di README repositori.</p>
+</div>
+
+<h2 id="backup-postgres">Backup</h2>
+<p>Di mode Postgres, <code>backup.py</code> untuk SQLite dimatikan. Pakai <code>scripts/backup-supabase.ps1</code> (butuh <code>pg_dump</code>), manual atau dari Task Scheduler:</p>
+<pre data-lang="powershell"><code>.\scripts\backup-supabase.ps1 -UrlFile ..\data\database-url.txt -Schema qris -OutDir ..\data\backups -Keep 14 -PgDump pg_dump.exe</code></pre>
+<p>Backup harian bawaan Supabase bergantung pada paket Anda, jadi jangan mengandalkannya saja.</p>
+
+<h2>Catatan produksi</h2>
+<ul>
+<li>Set <code>OPERATOR_EMAIL</code>. Tanpanya, operator adalah merchant terlama.</li>
+<li>Paket gratis Supabase dapat menjeda proyek yang tidak aktif. Periksa kebijakan terbarunya sebelum dipakai untuk pembayaran sungguhan.</li>
+<li>Simpan <code>app.db</code> lama dan cadangan pra-migrasi minimal 30 hari.</li>
+</ul>
+
+</article>
+</main>
+</body>
+</html>
