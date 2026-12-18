@@ -604,33 +604,42 @@ class Handler(BaseHTTPRequestHandler):
             session, packages, patterns, PROVIDER_PATTERNS,
             test_result=test_result, error=error))
 
-    def _analytics_page(self, session, mid):
-        c = db.conn()
+    @staticmethod
+    def _daily_revenue(c, mid, days: int = 14) -> list:
+        """(label dd/mm, total lunas, jumlah transaksi) per hari WIB, lama ke baru."""
+        from datetime import datetime, timezone, timedelta
         now = db.now_ms()
         daily = []
-        for i in range(13, -1, -1):
+        for i in range(days - 1, -1, -1):
             day_start = db.day_start_wib_ms(now) - i * 86_400_000
             row = c.execute(
                 "SELECT COUNT(*) n, COALESCE(SUM(payable),0) total FROM invoices "
                 "WHERE merchant_id=? AND status='paid' AND livemode=1 "
                 "AND paid_at>=? AND paid_at<?",
                 (mid, day_start, day_start + 86_400_000)).fetchone()
-            from datetime import datetime, timezone, timedelta
             label = datetime.fromtimestamp(
                 day_start / 1000, timezone(timedelta(hours=7))).strftime("%d/%m")
             daily.append((label, row["total"], row["n"]))
-        since30 = now - 30 * 86_400_000
-        stats = c.execute(
+        return daily
+
+    @staticmethod
+    def _stats_30d(c, mid) -> tuple:
+        """(lunas, selesai, rata-rata lunas) tagihan live 30 hari terakhir."""
+        row = c.execute(
             "SELECT SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END) paid, "
             "SUM(CASE WHEN status IN ('paid','expired','cancelled') THEN 1 ELSE 0 END) done, "
             "COALESCE(AVG(CASE WHEN status='paid' THEN payable END),0) avg_paid "
             "FROM invoices WHERE merchant_id=? AND livemode=1 AND created_at>=?",
-            (mid, since30)).fetchone()
-        paid_n = stats["paid"] or 0
-        done_n = stats["done"] or 0
+            (mid, db.now_ms() - 30 * 86_400_000)).fetchone()
+        return row["paid"] or 0, row["done"] or 0, int(row["avg_paid"] or 0)
+
+    def _analytics_page(self, session, mid):
+        c = db.conn()
+        daily = self._daily_revenue(c, mid)
+        paid_n, done_n, avg_paid = self._stats_30d(c, mid)
         conversion = round(100.0 * paid_n / done_n, 1) if done_n else 0.0
         return self._html(200, tpl.analytics_page(
-            session, daily, conversion, int(stats["avg_paid"] or 0),
+            session, daily, conversion, avg_paid,
             services.device_uptime_percent(mid), paid_n, done_n))
 
     # ---------- API listener (aplikasi Android) ----------
@@ -1653,6 +1662,12 @@ class Handler(BaseHTTPRequestHandler):
             events = c.execute(
                 "SELECT * FROM events WHERE merchant_id=? ORDER BY received_at "
                 "DESC LIMIT 10", (mid,)).fetchall()
+            stats["daily"] = self._daily_revenue(c, mid)
+            stats["paid_30d"], stats["done_30d"], _ = self._stats_30d(c, mid)
+            stats["outcomes"] = {r["outcome"]: r["n"] for r in c.execute(
+                "SELECT outcome, COUNT(*) n FROM events WHERE merchant_id=? "
+                "AND received_at>=? GROUP BY outcome",
+                (mid, db.now_ms() - 30 * 86_400_000)).fetchall()}
             return self._html(200, tpl.dashboard_page(session, stats, invoices, events))
 
         if path == "/invoices" and method == "GET":
