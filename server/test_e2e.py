@@ -292,6 +292,7 @@ try:
     check("halaman login: panel asap dan formulir",
           "class='auth-wrap'" in _lg and "<canvas id='smoke'" in _lg
           and 'action="/login"' in _lg_main)
+    check("halaman login: tanpa logo di panel asap", "class='logo-tile'" not in _lg)
     check("halaman login: tombol lihat password",
           "aria-controls='f-password'" in _lg_main and "qrisTogglePw" in _lg)
     check("halaman login: tautan Daftar ikut status pendaftaran",
