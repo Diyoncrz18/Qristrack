@@ -31,7 +31,7 @@ export async function authDevice(
   headers: Headers,
   method: string,
   path: string,
-  rawBody: string,
+  rawBody: Uint8Array,
 ): Promise<DeviceRow> {
   const deviceId = headers.get("X-KQ-Device") ?? "";
   const ts = headers.get("X-KQ-Timestamp") ?? "";
@@ -45,7 +45,13 @@ export async function authDevice(
   if (Math.abs(Math.floor(nowMs() / 1000) - tsNum) > TIMESTAMP_WINDOW) {
     throw new ApiError(401, "signature_invalid", "timestamp di luar jendela 300 detik");
   }
-  const expected = Buffer.from(expectedSignature(device.secret, ts, method, path, rawBody));
+  let bodyText: string;
+  try {
+    bodyText = new TextDecoder("utf-8", { fatal: true }).decode(rawBody);
+  } catch {
+    throw new ApiError(401, "signature_invalid");
+  }
+  const expected = Buffer.from(expectedSignature(device.secret, ts, method, path, bodyText));
   const got = Buffer.from(sig, "utf8");
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) {
     throw new ApiError(401, "signature_invalid");
