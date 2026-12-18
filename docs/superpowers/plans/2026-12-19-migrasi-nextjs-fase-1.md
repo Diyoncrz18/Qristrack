@@ -18,7 +18,7 @@
 - Next.js tidak pernah menjalankan DDL. Skema dibuat `server/db.py` (`db.init()`).
 - Nama skema divalidasi sama dengan `server/db.py:27-31`: regex `[a-z_][a-z0-9_]{0,62}`, bukan `public`, bukan diawali `pg_`, bukan `information_schema`; bawaan `qris`.
 - Kolom `BIGINT` di-parse menjadi `number` JavaScript.
-- Body request dibaca mentah sekali (`await request.text()`) sebelum di-parse.
+- Body request dibaca mentah sekali sebagai byte (`arrayBuffer`); body listener didekode UTF-8 fatal di dalam `authDevice` dengan `ignoreBOM: true`, setelah cek jendela waktu.
 - `next.config.ts`: `skipTrailingSlashRedirect: true`, `poweredByHeader: false`, `output: "standalone"`.
 - Tidak memakai middleware Next.js.
 - Port uji: 8788 (`contract_dasar`), 8789 (`contract_listener`). Jangan pakai 8791 (produksi) atau 8795 (pratinjau).
@@ -135,7 +135,7 @@ check("tanpa redirect garis miring", s not in (301, 302, 307, 308))
 
 `req(method, path, body=None, headers=None) -> (status, headers, body_bytes)` memakai `urllib.request` dan menangkap `HTTPError` sebagai respons biasa; tidak mengikuti redirect (handler `HTTPRedirectHandler` diganti yang mengembalikan `None`).
 
-- [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected keduanya: `Semua 11 pemeriksaan lolos.` Bila ada yang gagal, sesuaikan pemeriksaannya dengan perilaku Python, lalu catat perubahannya di pesan commit.
+- [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected keduanya: `Semua 12 pemeriksaan lolos.` Bila ada yang gagal, sesuaikan pemeriksaannya dengan perilaku Python, lalu catat perubahannya di pesan commit.
 - [ ] **Step 3: Commit.** `git commit -m "test(kontrak): suite dasar healthz dan metode"`.
 
 ### Task 3: Suite kontrak heartbeat HP (kebenaran dari Python)
@@ -193,7 +193,7 @@ check("webhook diantrekan", len(wd) == 1 and wd[0]["event_type"] == "device.onli
   - `heartbeat kedua tanpa event baru`: event `device.online` tetap satu.
   - `path tak dikenal`: `POST /v1/listener/tidak-ada` bertanda tangan sah: 404 `not_found`.
 
-- [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected: `Semua 24 pemeriksaan lolos.` Aturan Global Constraints berlaku bila ada yang gagal.
+- [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected: `Semua 31 pemeriksaan lolos.` Aturan Global Constraints berlaku bila ada yang gagal.
 - [ ] **Step 3: Commit.** `git commit -m "test(kontrak): suite heartbeat HP dan HMAC perangkat"`.
 
 ### Task 4: Kerangka `web/`, `/healthz`, dan metode tak didukung
@@ -219,7 +219,7 @@ check("webhook diantrekan", len(wd) == 1 and wd[0]["event_type"] == "device.onli
   - Impor antarberkas memakai path relatif (tanpa alias `@/`), jadi Vitest tidak perlu konfigurasi alias.
   - Belum ada halaman, jadi belum ada `layout.tsx`; tambahkan layout minimal hanya bila `next build` memintanya.
   - Bila `server.js` standalone muncul di subfolder lain dari `.next/standalone/`, set `outputFileTracingRoot` ke folder `web`.
-- [ ] **Step 4: Jalankan tes unit dan suite kontrak dasar terhadap Next.js.** Run: `npm --prefix web test`, lalu build dan suite dasar dengan `QT_SERVER_CMD` (lihat bagian Cara menjalankan). Expected: unit lolos; `Semua 11 pemeriksaan lolos.`
+- [ ] **Step 4: Jalankan tes unit dan suite kontrak dasar terhadap Next.js.** Run: `npm --prefix web test`, lalu build dan suite dasar dengan `QT_SERVER_CMD` (lihat bagian Cara menjalankan). Expected: unit lolos; `Semua 12 pemeriksaan lolos.`
 - [ ] **Step 5: Commit.** `git commit -m "feat(web): kerangka Next.js, healthz, dan 405 seragam"`.
 
 ### Task 5: Modul database
@@ -317,9 +317,9 @@ expect([e.status, e.code, e.message]).toEqual([401, "device_unknown", "device_un
 - Consumes: `withDb`, `authDevice`, `apiErrorResponse`, `json`, `unsupported`, `merchantConfig`, `refreshDeviceStates`.
 - Produces: `GET`, `HEAD`, dan `POST` yang memanggil satu dispatcher `handleListener(req: Request, method: "GET" | "POST"): Promise<Response>`; `HEAD` diperlakukan sebagai `GET` seperti `server/http_app.py:511`.
 
-- [ ] **Step 1: Implementasikan dispatcher** sesuai urutan `server/http_app.py:757-783`: baca body mentah; `path = new URL(req.url).pathname`; dalam satu `withDb`: `authDevice`, `UPDATE devices SET last_seen_at`, `refreshDeviceStates`; lalu bila `path === "/v1/listener/heartbeat" && method === "POST"`: `UPDATE devices SET last_heartbeat = <body, 2000 karakter pertama>` dan `json(200, {config, sleeping: false})`; selain itu `ApiError(404, "not_found")`. Rute `pair`, `events`, `check`, dan `invoices` menyusul di fase 2. Galat dijawab `apiErrorResponse`.
-- [ ] **Step 2: Jalankan suite kontrak listener terhadap Next.js.** Build ulang, lalu `QT_SERVER_CMD` seperti di bagian Cara menjalankan, dengan `python test_contract_listener.py`. Expected: `Semua 24 pemeriksaan lolos.`
-- [ ] **Step 3: Jalankan ulang suite dasar terhadap Next.js.** Expected: `Semua 11 pemeriksaan lolos.`
+- [ ] **Step 1: Implementasikan dispatcher** sesuai urutan `server/http_app.py:757-783`: baca body mentah; `path = new URL(req.url).pathname`; empat `withDb` terpisah (titik commit seperti Python): (1) `authDevice`; (2) `UPDATE devices SET last_seen_at`; (3) `refreshDeviceStates` (SELECT diurut `id`); (4) cabang rute. Cabang rute: bila `path === "/v1/listener/heartbeat" && method === "POST"`: `UPDATE devices SET last_heartbeat = <body, 2000 karakter pertama>` dan `json(200, {config, sleeping: false})`; selain itu `ApiError(404, "not_found")`. Rute `pair`, `events`, `check`, dan `invoices` menyusul di fase 2. Galat dijawab `apiErrorResponse`.
+- [ ] **Step 2: Jalankan suite kontrak listener terhadap Next.js.** Build ulang, lalu `QT_SERVER_CMD` seperti di bagian Cara menjalankan, dengan `python test_contract_listener.py`. Expected: `Semua 31 pemeriksaan lolos.`
+- [ ] **Step 3: Jalankan ulang suite dasar terhadap Next.js.** Expected: `Semua 12 pemeriksaan lolos.`
 - [ ] **Step 4: Commit.** `git commit -m "feat(web): heartbeat HP setara server Python"`.
 
 ### Task 9: Panduan menjalankan dan verifikasi akhir

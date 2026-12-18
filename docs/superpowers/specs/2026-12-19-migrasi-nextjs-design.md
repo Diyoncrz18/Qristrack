@@ -50,8 +50,13 @@ server yang harus dijaga tetap hidup di PC atau VPS.
    `app/api/v1/[...path]`, `app/api/v2/[...path]` memakai router kecil sendiri
    supaya 404, 405, dan bentuk galat sama dengan Python. Tidak memakai
    middleware Next.js.
-8. **Body mentah dibaca sekali** (`await request.text()`) sebelum JSON
-   di-parse, karena HMAC perangkat dihitung atas byte body persis.
+8. **Body mentah dibaca sekali** sebagai byte (`arrayBuffer`) sebelum JSON
+   di-parse, karena HMAC perangkat dihitung atas byte body persis. Body
+   listener didekode UTF-8 fatal di dalam `authDevice` dengan `ignoreBOM`
+   (BOM dipertahankan seperti Python), setelah cek jendela waktu. Request
+   listener di-commit dalam empat transaksi seperti Python: auth
+   (`seen_signatures`), `last_seen_at`, penyegaran status HP (urut `id`),
+   lalu cabang rute.
 9. **Pekerjaan latar.** Percobaan pertama webhook dan notifikasi (Telegram,
    Discord, Slack) dikirim di `after()` Next.js begitu event tercatat.
    Retry (jeda pertama 60 detik, `RETRY_DELAYS` di `server/webhooks.py:28`),
