@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Konfigurasi · QRISTrack Docs</title>
+<meta name="description" content="Daftar variabel lingkungan server QRISTrack dan pengaturan yang tersedia di dashboard.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="konfigurasi">
+<main id="konten">
+<article class="doc">
+
+<h1>Konfigurasi</h1>
+<p class="lead">Server diatur lewat variabel lingkungan. Dengan Docker, isi di berkas <code>.env</code> (salin dari <code>.env.example</code>); tanpa Docker, set sebelum menjalankan <code>main.py</code>. Semua variabel punya nilai bawaan yang aman.</p>
+
+<h2>Server</h2>
+<table>
+<tr><th>Variabel</th><th>Bawaan</th><th>Fungsi</th></tr>
+<tr><td><code>HOST</code></td><td><code>0.0.0.0</code></td><td>Alamat yang didengarkan server.</td></tr>
+<tr><td><code>PORT</code></td><td><code>8791</code></td><td>Port HTTP server.</td></tr>
+<tr><td><code>DB_PATH</code></td><td><code>server/app.db</code></td><td>Lokasi berkas SQLite. Diabaikan bila <code>DATABASE_URL</code> terisi.</td></tr>
+<tr><td><code>ALLOW_REGISTRATION</code></td><td><code>0</code></td><td>Buka pendaftaran merchant di <code>/register</code>. Akun pertama selalu boleh dibuat selama database kosong.</td></tr>
+<tr><td><code>OPERATOR_EMAIL</code></td><td>kosong</td><td>Email akun operator instance, satu-satunya akun yang boleh membaca pesan kontak masuk. Kosong berarti merchant terlama.</td></tr>
+<tr><td><code>SESSION_TTL_DAYS</code></td><td><code>30</code></td><td>Masa berlaku sesi login dashboard, dalam hari.</td></tr>
+<tr><td><code>ALLOW_LOCAL_WEBHOOKS</code></td><td><code>0</code></td><td>Izinkan URL webhook dan notifikasi ke localhost atau alamat privat. Hanya untuk pengembangan.</td></tr>
+</table>
+
+<div class="callout warn">
+<p class="callout-t">Jangan aktifkan di server publik</p>
+<p><code>ALLOW_LOCAL_WEBHOOKS=1</code> mematikan penjaga SSRF untuk alamat loopback. Di VPS publik, pengaturan ini bisa dipakai untuk menembak layanan lokal host Anda.</p>
+</div>
+
+<h2>Backup otomatis</h2>
+<table>
+<tr><th>Variabel</th><th>Bawaan</th><th>Fungsi</th></tr>
+<tr><td><code>BACKUP_INTERVAL_HOURS</code></td><td><code>24</code></td><td>Jarak antar-backup SQLite. <code>0</code> mematikan backup otomatis.</td></tr>
+<tr><td><code>BACKUP_KEEP</code></td><td><code>14</code></td><td>Jumlah salinan terbaru yang disimpan.</td></tr>
+<tr><td><code>BACKUP_DIR</code></td><td>folder <code>backups</code></td><td>Folder backup. Bawaannya di samping berkas database (<code>/data/backups</code> di Docker).</td></tr>
+</table>
+
+<h2>Retensi data</h2>
+<p>Sapuan tiap jam menghapus baris yang lebih tua dari masa retensi, dalam hari. Nilai <code>0</code> berarti jangan hapus otomatis.</p>
+<table>
+<tr><th>Variabel</th><th>Bawaan</th></tr>
+<tr><td><code>RETENTION_SEEN_SIGNATURES_DAYS</code></td><td><code>30</code></td></tr>
+<tr><td><code>RETENTION_IDEMPOTENCY_KEYS_DAYS</code></td><td><code>7</code></td></tr>
+<tr><td><code>RETENTION_WEBHOOK_DELIVERIES_DAYS</code></td><td><code>90</code></td></tr>
+<tr><td><code>RETENTION_EVENTS_DAYS</code></td><td><code>180</code></td></tr>
+<tr><td><code>RETENTION_API_EVENTS_DAYS</code></td><td><code>180</code></td></tr>
+</table>
+<p>Penjelasan tiap tabel ada di <a href="backup-dan-retensi.html#retensi">Backup dan Retensi</a>.</p>
+
+<h2>Postgres dan Supabase</h2>
+<table>
+<tr><th>Variabel</th><th>Bawaan</th><th>Fungsi</th></tr>
+<tr><td><code>DATABASE_URL</code></td><td>kosong</td><td>URL <code>postgres://</code> atau <code>postgresql://</code> mengaktifkan mode Postgres. Kosong berarti SQLite.</td></tr>
+<tr><td><code>DB_SCHEMA</code></td><td><code>qris</code></td><td>Nama skema: huruf kecil, angka, dan garis bawah, maksimal 63 karakter.</td></tr>
+<tr><td><code>DB_POOL_MAX</code></td><td><code>10</code></td><td>Jumlah maksimal koneksi pool.</td></tr>
+</table>
+<p>Skrip pemeriksaan <code>check_supabase.py</code> juga membaca <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code>, dan <code>EXPECTED_DB_ROLE</code> (bawaan <code>qris_app</code>).</p>
+
+<div class="callout warn">
+<p class="callout-t">Rahasiakan DATABASE_URL</p>
+<p>URL database memuat password. Simpan di luar repositori, misalnya di berkas pada folder data di samping repo, dan jangan pernah di-commit.</p>
+</div>
+
+<h2>Pengaturan di dashboard</h2>
+<p>Sebagian konfigurasi diatur per akun merchant dari menu <b>Pengaturan</b>, bukan lewat variabel lingkungan:</p>
+<ul>
+<li><b>Webhook</b>: sampai 5 endpoint per akun, masing-masing dengan secret dan filter event sendiri.</li>
+<li><b>API key</b>: kunci live dan kunci mode uji untuk POS atau website.</li>
+<li><b>Paket aplikasi tambahan</b>: daftarkan package e-wallet lain agar ikut dipantau HP listener tanpa memperbarui APK.</li>
+<li><b>Notifikasi</b>: Telegram, Discord, atau Slack untuk pembayaran lunas dan HP listener online atau offline, lengkap dengan tombol tes.</li>
+<li><b>Branding halaman bayar</b>: warna merek dan logo sendiri.</li>
+</ul>
+
+</article>
+</main>
+</body>
+</html>

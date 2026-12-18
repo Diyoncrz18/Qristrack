@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDK dan MCP · QRISTrack Docs</title>
+<meta name="description" content="SDK PHP dan Node.js satu berkas, plugin WooCommerce, dan server MCP QRISTrack untuk asisten AI.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="sdk-dan-mcp">
+<main id="konten">
+<article class="doc">
+
+<h1>SDK dan MCP</h1>
+<p class="lead">SDK resmi masing-masing hanya satu berkas tanpa dependensi: salin ke proyek Anda dan langsung pakai. Ada juga plugin WooCommerce dan server MCP agar asisten AI bisa membuat dan mengecek tagihan.</p>
+
+<h2>PHP</h2>
+<p>Salin <code>sdk/php/QrisListener.php</code> ke proyek Anda.</p>
+<pre data-lang="php"><code>require 'QrisListener.php';
+
+$qris = new QrisListener('https://qris.tokoanda.id', getenv('QRIS_API_KEY'));
+
+// createInvoice(amount, description, referenceId, idempotencyKey, options)
+$inv = $qris-&gt;createInvoice(50000, 'Topup user #123', 'INV-1001');
+// tampilkan QR dari $inv['qr_string'] atau arahkan ke $inv['pay_url']</code></pre>
+<p>Verifikasi webhook di endpoint Anda:</p>
+<pre data-lang="php"><code>$event = QrisListener::verifyWebhook(
+    getenv('QRIS_WEBHOOK_SECRET'),
+    getallheaders(),
+    file_get_contents('php://input')
+);
+if ($event['type'] === 'payment.paid') {
+    // tandai order lunas
+}</code></pre>
+<p>Metode lain: <code>getInvoice</code>, <code>listInvoices</code>, <code>cancelInvoice</code>, <code>simulateInvoice</code>, <code>listQris</code>, <code>listDevices</code>, <code>listEvents</code>, dan generator <code>events()</code> untuk long-poll. Error API dilempar sebagai <code>QrisListenerException</code> dengan properti <code>status</code> dan <code>errorCode</code>.</p>
+
+<h2>Node.js</h2>
+<p>Salin <code>sdk/node/qris-listener.js</code>. Butuh Node 18 ke atas karena memakai <code>fetch</code> bawaan.</p>
+<pre data-lang="js"><code>const { QrisListener } = require('./qris-listener');
+
+const qris = new QrisListener('https://qris.tokoanda.id', process.env.QRIS_API_KEY);
+const inv = await qris.createInvoice({ amount: 50000, referenceId: 'INV-1001' });
+
+// tanpa webhook: dengarkan event lewat long-poll
+for await (const event of qris.events({ types: ['payment.paid'] })) {
+  console.log('lunas:', event.data.invoice.id);
+}</code></pre>
+<p>Error API dilempar sebagai <code>QrisListenerError</code> dengan properti <code>status</code> dan <code>code</code>. Contoh verifikasi webhook dengan Express ada di <a href="webhook.html#nodejs">Webhook dan Events</a>.</p>
+
+<h2>WooCommerce</h2>
+<ol class="steps">
+<li><strong>Pasang plugin</strong>Salin <code>sdk/wordpress/qris-listener-woocommerce.php</code> ke folder <code>wp-content/plugins/</code>, lalu aktifkan <b>QRISTrack for WooCommerce</b> di menu Plugin.</li>
+<li><strong>Isi pengaturan</strong>Di WooCommerce, buka Pengaturan, Pembayaran, QRISTrack. Isi URL server QRISTrack, API key, dan secret webhook.</li>
+<li><strong>Daftarkan webhook</strong>Salin URL webhook yang tertera di bawah kolom secret (berakhiran <code>/wc-api/qris_listener</code>) ke Pengaturan webhook di dashboard QRISTrack.</li>
+</ol>
+<p>Pelanggan diarahkan ke halaman bayar QRISTrack, dan pesanan otomatis lunas begitu webhook <code>payment.paid</code> diterima.</p>
+
+<h2>Server MCP</h2>
+<p>Server MCP di folder <code>mcp/</code> membuat asisten AI seperti Claude bisa bekerja dengan QRISTrack lewat percakapan: "buatkan tagihan Rp25.000 untuk pesanan meja 4", atau "HP listener mana yang offline?".</p>
+<table>
+<tr><th>Alat</th><th>Fungsi</th></tr>
+<tr><td><code>create_invoice</code></td><td>Buat tagihan QRIS dinamis (nominal, keterangan, reference_id, masa berlaku).</td></tr>
+<tr><td><code>get_invoice</code></td><td>Detail dan status satu tagihan.</td></tr>
+<tr><td><code>list_invoices</code></td><td>Daftar tagihan, bisa disaring per status.</td></tr>
+<tr><td><code>cancel_invoice</code></td><td>Batalkan tagihan pending.</td></tr>
+<tr><td><code>simulate_payment</code></td><td>Simulasikan lunas, khusus API key mode uji.</td></tr>
+<tr><td><code>list_qris</code></td><td>Daftar akun QRIS merchant.</td></tr>
+<tr><td><code>list_devices</code></td><td>HP listener dan status online.</td></tr>
+<tr><td><code>list_events</code></td><td>Event pembayaran terbaru.</td></tr>
+</table>
+<p>Server berjalan lewat stdio dan membaca dua variabel lingkungan: <code>QRIS_API_BASE</code> (bawaan <code>http://127.0.0.1:8791</code>) dan <code>QRIS_API_KEY</code>. Untuk Claude Desktop, tambahkan ke <code>claude_desktop_config.json</code>:</p>
+<pre data-lang="json"><code>{
+  "mcpServers": {
+    "qristrack": {
+      "command": "python3",
+      "args": ["/path/ke/qristrack/mcp/qris_mcp_server.py"],
+      "env": {
+        "QRIS_API_BASE": "https://qris.tokoanda.id",
+        "QRIS_API_KEY": "qris_..."
+      }
+    }
+  }
+}</code></pre>
+<p>Untuk Claude Code:</p>
+<pre data-lang="bash"><code>claude mcp add qristrack \
+  -e QRIS_API_BASE=https://qris.tokoanda.id \
+  -e QRIS_API_KEY=qris_... \
+  -- python3 /path/ke/qristrack/mcp/qris_mcp_server.py</code></pre>
+
+<div class="callout tip">
+<p class="callout-t">Mulai dengan kunci mode uji</p>
+<p>Berikan asisten AI API key <code>qris_test_…</code> lebih dulu. Dengan begitu tagihan yang dibuatnya hanya tagihan uji sampai Anda yakin alurnya benar.</p>
+</div>
+
+</article>
+</main>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pengenalan · QRISTrack Docs</title>
+<meta name="description" content="Dokumentasi QRISTrack: deteksi pembayaran QRIS otomatis dari notifikasi aplikasi merchant di HP, open-source dan self-hosted.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="index">
+<main id="konten">
+<article class="doc">
+
+<div class="callout warn">
+<p class="callout-t">Perhatian</p>
+<p>QRISTrack membaca <b>teks notifikasi</b> dari aplikasi merchant, bukan API bank. Penyedia aplikasi bisa mengubah format notifikasinya kapan saja, jadi uji ulang alur pembayaran setiap kali aplikasi merchant diperbarui. Pola pembaca nominal bisa diperbaiki dari dashboard tanpa memperbarui APK.</p>
+</div>
+
+<h1>Verifikasi pembayaran QRIS langsung dari notifikasi HP</h1>
+<p class="lead">Selamat datang di dokumentasi QRISTrack, sistem open-source dan self-hosted yang menandai tagihan lunas secara otomatis begitu notifikasi pembayaran masuk ke HP merchant. Tanpa API bank, tanpa biaya payment gateway per transaksi.</p>
+
+<figure class="figure">
+<img src="assets/dasbor.jpg" width="1600" height="1000" alt="Dasbor merchant QRISTrack dalam tema gelap: sapaan, sorotan pendapatan 7 hari, grafik pendapatan 14 hari, ringkasan notifikasi 30 hari, dan kartu tagihan menunggu, HP listener, serta lunas hari ini." loading="eager">
+<figcaption>Dasbor merchant QRISTrack. Data pada gambar adalah data contoh.</figcaption>
+</figure>
+
+<h2>Apa itu QRISTrack?</h2>
+<p>QRISTrack adalah server kecil plus aplikasi Android yang bekerja berpasangan. Aplikasi di HP toko membaca notifikasi "pembayaran masuk" dari aplikasi merchant seperti DANA Bisnis atau GoPay Merchant, lalu melaporkannya ke server Anda. Server mencocokkan nominalnya dengan tagihan yang sedang menunggu dan langsung menandainya lunas.</p>
+<p>Ada tiga prinsip yang dipegang:</p>
+<ul>
+<li><b>Dana tidak pernah lewat QRISTrack.</b> Pelanggan membayar ke QRIS milik Anda sendiri. Server hanya membaca teks notifikasi, jadi tidak ada pihak ketiga yang memegang uang Anda.</li>
+<li><b>Self-hosted.</b> Server, database, dan HP listener ada di tangan Anda. Tidak ada server vendor dan tidak ada langganan.</li>
+<li><b>Open source.</b> Kode server, aplikasi Android, SDK, dan server MCP berlisensi MIT, jadi setiap perilakunya bisa Anda periksa.</li>
+</ul>
+
+<h2>Cara kerja</h2>
+<ol class="steps">
+<li><strong>Tagihan dibuat</strong>Dari dashboard, POS, atau API, Anda membuat tagihan. Server menambahkan kode unik kecil ke nominal, misalnya Rp50.000 menjadi Rp50.001, lalu membuat QR dinamis dengan menyisipkan nominal itu ke payload QRIS statis Anda (EMVCo tag 54 dengan CRC16 dihitung ulang).</li>
+<li><strong>Pelanggan membayar</strong>Pelanggan memindai QR dengan e-wallet atau m-banking apa pun. Aplikasi merchant di HP toko memunculkan notifikasi pembayaran masuk.</li>
+<li><strong>HP melapor, server mencocokkan</strong>Aplikasi QRISTrack membaca notifikasi itu dan mengirimkannya ke server lewat request bertanda tangan HMAC. Server mengekstrak nominal dan mencocokkannya dengan tagihan yang menunggu.</li>
+<li><strong>Tagihan lunas</strong>Halaman bayar langsung menampilkan status lunas, dan webhook terkirim ke sistem Anda. Dalam uji coba, status lunas tampil paling lama sekitar 3 detik setelah notifikasi masuk.</li>
+</ol>
+
+<h2>Kenapa QRISTrack?</h2>
+<ul>
+<li><b>Tanpa potongan per transaksi.</b> Payment gateway umumnya memotong biaya untuk setiap pembayaran QRIS. QRISTrack memakai QRIS statis yang sudah Anda punya, jadi uang masuk utuh sesuai ketentuan penyedia QRIS Anda.</li>
+<li><b>Konfirmasi otomatis.</b> Tidak perlu lagi mengecek mutasi satu per satu atau meminta bukti transfer dari pelanggan.</li>
+<li><b>Integrasi standar.</b> REST API v2 dengan OpenAPI 3.1, webhook berformat Standard Webhooks, SDK PHP dan Node, plugin WooCommerce, dan server MCP untuk asisten AI.</li>
+<li><b>Data milik Anda.</b> Semua tagihan dan riwayat pembayaran tersimpan di SQLite bawaan atau Postgres/Supabase milik Anda.</li>
+</ul>
+
+<h2>Untuk siapa QRISTrack?</h2>
+<ul>
+<li>Pemilik usaha yang sudah punya QRIS statis dari aplikasi merchant (DANA Bisnis, GoPay Merchant, Shopee Partner, BCA, Livin', BRI, BSI, Grab, dan lainnya) dan ingin pembayaran terkonfirmasi otomatis.</li>
+<li>Developer toko online, POS, atau bot yang butuh verifikasi pembayaran QRIS lewat API dan webhook.</li>
+<li>Siapa pun yang sanggup menjalankan satu server kecil (VPS, server rumahan dengan tunnel, atau host Docker) dan menyalakan satu HP Android di toko.</li>
+</ul>
+
+<h2>Bukan untuk siapa?</h2>
+<ul>
+<li>Bisnis yang butuh jaminan settlement atau rekonsiliasi resmi dari bank. QRISTrack hanya membaca notifikasi, bukan laporan mutasi bank.</li>
+<li>Usaha yang tidak bisa menyediakan HP Android yang terus menyala dan terhubung internet. Saat HP mati, pembayaran tidak terdeteksi sampai HP online lagi.</li>
+<li>Rencana deploy serverless seperti Vercel. Server butuh proses yang hidup terus untuk worker webhook dan long-poll.</li>
+</ul>
+
+<h2>Isi repositori</h2>
+<table>
+<tr><th>Folder</th><th>Isi</th></tr>
+<tr><td><code>server/</code></td><td>Server Python (stdlib): dashboard merchant, API, webhook. SQLite bawaan, Postgres/Supabase opsional.</td></tr>
+<tr><td><code>android/</code></td><td>Aplikasi Android QRISTrack (Kotlin dan Jetpack Compose, Android 8.0 ke atas).</td></tr>
+<tr><td><code>sdk/</code></td><td>SDK PHP dan Node satu berkas, plugin WooCommerce.</td></tr>
+<tr><td><code>mcp/</code></td><td>Server MCP untuk asisten AI.</td></tr>
+<tr><td><code>scripts/</code></td><td>Skrip backup Supabase.</td></tr>
+<tr><td><code>docs-site/</code></td><td>Situs dokumentasi yang sedang Anda baca.</td></tr>
+</table>
+
+<h2>Kredit</h2>
+<p>QRISTrack berbasis proyek open-source <a href="https://github.com/budimanw1/qris-listener" target="_blank" rel="noopener">qris-listener</a> karya Indra, yang juga berlisensi MIT. Beberapa nama teknis lama sengaja dipertahankan agar aplikasi dan integrasi yang sudah terpasang tetap berjalan; daftarnya ada di halaman <a href="keamanan.html#nama-teknis-lama">Keamanan</a>.</p>
+
+<div class="callout tip">
+<p class="callout-t">Siap mencoba?</p>
+<p>Lanjut ke <a href="instalasi.html">Instalasi</a> untuk menjalankan server dalam beberapa menit, lalu <a href="menghubungkan-hp.html">hubungkan HP listener</a> Anda.</p>
+</div>
+
+</article>
+</main>
+</body>
+</html>

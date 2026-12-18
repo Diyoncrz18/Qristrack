@@ -35,9 +35,14 @@ Dana tidak pernah melewati QRISTrack: server hanya membaca teks notifikasi.
 | `scripts/` | Skrip backup Supabase. |
 | `branding/` | Logo QRISTrack. |
 | `docs/` | Panduan integrasi dan catatan rencana pengembangan. |
+| `docs-site/` | Situs dokumentasi statis (HTML biasa, tanpa build). |
 | `poc/` | PoC awal, referensi protokol. |
 
 Desain protokol lengkap ada di `BLUEPRINT.md`.
+
+Dokumentasi lengkap ada di `docs-site/`. Untuk membacanya secara lokal, jalankan
+`python3 -m http.server 8000 --directory docs-site` lalu buka `http://localhost:8000`.
+Folder ini bisa langsung disajikan oleh hosting statis seperti GitHub Pages.
 
 ## Quickstart (Docker)
 

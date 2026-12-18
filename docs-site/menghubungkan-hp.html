@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menghubungkan HP · QRISTrack Docs</title>
+<meta name="description" content="Pairing HP listener QRISTrack, izin yang wajib, status online dan offline, serta aplikasi merchant yang didukung.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="menghubungkan-hp">
+<main id="konten">
+<article class="doc">
+
+<h1>Menghubungkan HP listener</h1>
+<p class="lead">HP listener adalah HP Android di toko yang menerima notifikasi pembayaran dari aplikasi merchant. Tanpa HP ini, pembayaran tidak bisa terdeteksi otomatis. Pairing cukup dilakukan sekali untuk tiap HP.</p>
+
+<h2>Membuat kode pairing</h2>
+<ol class="steps">
+<li><strong>Buka menu Perangkat</strong>Di dashboard, klik <b>+ Hubungkan HP</b>. Server membuat kode pairing sekali pakai yang berlaku 15 menit, lengkap dengan QR dan hitung mundurnya.</li>
+<li><strong>Pindai dari aplikasi</strong>Buka aplikasi QRISTrack di HP toko, lalu pindai QR tersebut. Alamat server ikut terisi otomatis dari QR. Bila kamera tidak bisa dipakai, ketik alamat server dan kodenya secara manual.</li>
+<li><strong>Tunggu status Online</strong>Halaman Perangkat menunggu HP terhubung dan memuat ulang sendiri begitu pairing berhasil. HP muncul di daftar dengan lencana <b>Online</b>.</li>
+</ol>
+<p>Tautan pairing berbentuk <code>qrislistener://pair?code=KODE</code>. Tombol <b>Salin tautan pairing</b> berguna bila Anda ingin mengirimkannya ke HP lewat chat.</p>
+
+<div class="callout note">
+<p class="callout-t">Kode kedaluwarsa?</p>
+<p>Setelah 15 menit kode tidak bisa dipakai lagi. Klik <b>Buat kode baru</b> di kartu kode pairing untuk mendapatkan kode yang segar.</p>
+</div>
+
+<h2>Izin yang wajib</h2>
+<p>Aplikasi hanya bisa bekerja bila dua izin ini aktif. Halaman <b>Kesehatan Perangkat</b> di aplikasi memandu langkahnya dan menandai mana yang belum beres.</p>
+<ul>
+<li><b>Akses notifikasi.</b> Tanpa izin ini, aplikasi tidak bisa membaca notifikasi pembayaran sama sekali.</li>
+<li><b>Baterai tanpa batas.</b> Banyak HP mematikan aplikasi latar untuk menghemat baterai. Izinkan QRISTrack berjalan tanpa pembatasan agar notifikasi tidak terlewat.</li>
+</ul>
+
+<div class="callout warn">
+<p class="callout-t">Setelah update atau restart HP</p>
+<p>Di beberapa HP, akses notifikasi bisa tercabut diam-diam setelah aplikasi diperbarui. Bila status perangkat berubah Offline tanpa sebab yang jelas, buka Pengaturan Android, cari akses notifikasi, lalu matikan dan nyalakan lagi izin untuk QRISTrack.</p>
+</div>
+
+<h2>Status Online dan Offline</h2>
+<p>Aplikasi mengirim heartbeat ke server sekitar tiap 3 menit. Status dihitung dari kontak terakhir:</p>
+<table>
+<tr><th>Status</th><th>Arti</th></tr>
+<tr><td><b>Online</b></td><td>HP berkontak dengan server dalam 7 menit terakhir.</td></tr>
+<tr><td><b>Offline</b></td><td>Tidak ada kontak lebih dari 7 menit: HP mati, aplikasi dihentikan sistem, atau internet putus. Pembayaran tidak terdeteksi sampai HP online lagi.</td></tr>
+<tr><td><b>Dicabut</b></td><td>HP sudah dicabut dari dashboard dan tidak bisa mengirim apa pun lagi.</td></tr>
+</table>
+<p>Perubahan status memicu event <code>device.online</code> dan <code>device.offline</code>, yang bisa diteruskan ke webhook atau notifikasi Telegram, Discord, dan Slack. Untuk tagihan yang wajib terdeteksi, API menyediakan opsi <code>require_detection</code> yang menolak membuat tagihan bila tidak ada HP online.</p>
+
+<div class="callout tip">
+<p class="callout-t">Server sempat mati?</p>
+<p>Notifikasi yang masuk saat server tidak bisa dihubungi ditahan di antrean HP dan dikirim begitu server kembali.</p>
+</div>
+
+<h2>Aplikasi merchant yang didukung</h2>
+<p>Parser bawaan mengenali notifikasi dari GoPay Merchant, Shopee Partner, DANA Bisnis, BCA, Livin', BRI, BSI, Grab, dan lainnya. Untuk DANA Bisnis, notifikasi "Pembayaran Masuk" dibaca dengan parser ketat: hanya teks yang memuat kata uang masuk yang dihitung, supaya promo atau pengingat tidak dianggap pembayaran.</p>
+<h3>Menambah aplikasi lain</h3>
+<p>Daftarkan package e-wallet lain di <b>Pengaturan</b>. HP listener langsung ikut memantaunya lewat konfigurasi dari server, tanpa memperbarui APK.</p>
+<h3>Bila format notifikasi berubah</h3>
+<p>Menu <b>Parser</b> berisi template pola per aplikasi. Bila nominal tidak lagi terbaca setelah aplikasi merchant diperbarui, perbaiki polanya di sana. Tersedia alat uji: tempel teks notifikasi asli dan lihat nominal yang terbaca sebelum menyimpan.</p>
+
+<h2>Mencabut HP</h2>
+<p>Klik <b>Cabut</b> di baris HP pada halaman Perangkat bila HP hilang, diganti, atau tidak dipakai lagi. HP yang dicabut tidak bisa mengirim notifikasi pembayaran, dan riwayatnya tetap tersimpan di daftar dengan warna redup. Untuk memakai HP itu lagi, lakukan pairing ulang.</p>
+
+</article>
+</main>
+</body>
+</html>

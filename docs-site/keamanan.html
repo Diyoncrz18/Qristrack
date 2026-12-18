@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keamanan · QRISTrack Docs</title>
+<meta name="description" content="Model keamanan QRISTrack: HTTPS, password dan sesi, tanda tangan HMAC, penjaga SSRF, batas tanggung jawab, dan nama teknis lama.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{var t=localStorage.getItem('qris-theme');document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}catch(e){}</script>
+<script src="assets/docs.js" defer></script>
+</head>
+<body data-page="keamanan">
+<main id="konten">
+<article class="doc">
+
+<h1>Keamanan</h1>
+<p class="lead">QRISTrack tidak pernah memegang dana, tetapi tetap menyimpan data yang perlu dilindungi: akun merchant, secret perangkat, dan riwayat pembayaran. Berikut cara server menjaganya dan apa yang perlu Anda lakukan.</p>
+
+<h2>Daftar periksa produksi</h2>
+<ul>
+<li>Jalankan server di belakang <b>HTTPS</b> lewat reverse proxy. Aplikasi Android mengunci host API-nya saat pairing.</li>
+<li>Biarkan port server hanya terikat ke <code>127.0.0.1</code>, seperti bawaan <code>docker-compose.yml</code>, agar reverse proxy menjadi satu-satunya pintu publik.</li>
+<li>Biarkan <code>ALLOW_REGISTRATION=0</code> setelah akun Anda dibuat.</li>
+<li>Jangan pernah mengaktifkan <code>ALLOW_LOCAL_WEBHOOKS</code> di server publik.</li>
+<li>Simpan <code>DATABASE_URL</code>, API key, dan secret webhook di luar repositori.</li>
+<li>Salin backup secara berkala ke luar server.</li>
+</ul>
+
+<h2>Akun dan sesi</h2>
+<ul>
+<li>Password disimpan dengan PBKDF2-SHA256.</li>
+<li>Sesi dashboard memakai cookie HttpOnly dengan perlindungan CSRF di setiap form. Masa berlakunya diatur dengan <code>SESSION_TTL_DAYS</code>.</li>
+<li>Login dibatasi 5 percobaan per 5 menit.</li>
+<li>Halaman dashboard dilindungi Content Security Policy yang hanya mengizinkan skrip dari server sendiri.</li>
+</ul>
+
+<h2>HP listener</h2>
+<p>Setiap request dari HP ditandatangani HMAC-SHA256 dengan secret unik per perangkat. Server menolak timestamp di luar ±300 detik dan tanda tangan yang pernah dipakai, sehingga request yang disadap tidak bisa diputar ulang. HP yang hilang bisa dicabut dari halaman Perangkat kapan saja.</p>
+
+<h2>Webhook dan notifikasi</h2>
+<ul>
+<li>Webhook ditandatangani dengan format Standard Webhooks. Selalu <a href="webhook.html#verifikasi-tanda-tangan">verifikasi tanda tangannya</a>.</li>
+<li>URL webhook dan notifikasi ke alamat privat dan loopback ditolak penjaga SSRF.</li>
+<li>Secret webhook bisa dirotasi dengan masa tenggang 24 jam.</li>
+</ul>
+
+<h2>Batas tanggung jawab</h2>
+<p>Server hanya membaca teks notifikasi. Dana tidak pernah melewati QRISTrack: QR dinamis dibuat dengan menyisipkan nominal ke payload QRIS statis milik merchant sendiri (EMVCo tag 54 dan CRC16 dihitung ulang).</p>
+<p>Karena sumbernya notifikasi, akurasi deteksi bergantung pada format teks dari aplikasi merchant. Pola parser per penyedia ada di <code>server/amount_parser.py</code> dan bisa diperbarui dari menu Parser tanpa memperbarui APK. Untuk transaksi bernilai besar, tetap cocokkan dengan mutasi resmi dari penyedia QRIS Anda.</p>
+
+<h2>Nama teknis lama</h2>
+<p>QRISTrack adalah turunan qris-listener. Beberapa nama teknis lama sengaja dipertahankan supaya aplikasi yang sudah terpasang dan integrasi yang ada tetap berjalan:</p>
+<table>
+<tr><th>Bagian</th><th>Nama</th></tr>
+<tr><td>Paket Android</td><td><code>id.qrislistener.app</code></td></tr>
+<tr><td>Tautan pairing</td><td><code>qrislistener://</code></td></tr>
+<tr><td>Endpoint discovery</td><td><code>/.well-known/qris-listener.json</code></td></tr>
+<tr><td>Kelas SDK</td><td><code>QrisListener</code></td></tr>
+<tr><td>Gateway WooCommerce</td><td><code>qris_listener</code></td></tr>
+<tr><td>Header HMAC</td><td><code>X-KQ-*</code></td></tr>
+</table>
+
+<h2>Melaporkan celah keamanan</h2>
+<p>Bila Anda menemukan celah keamanan, mohon jangan membukanya di issue publik. Hubungi pemelihara repositori secara pribadi lewat GitHub agar perbaikan bisa disiapkan lebih dulu.</p>
+
+</article>
+</main>
+</body>
+</html>
