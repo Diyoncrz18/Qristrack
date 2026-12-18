@@ -300,6 +300,52 @@ details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
   min-height:36px;padding:0;background:none;border:none;color:inherit;
   font-size:20px;line-height:1;border-radius:var(--radius-s)}
 .qs-close:hover{background:rgba(127,127,127,.18)}
+/* --- halaman QRIS --- */
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+td .mono{font-size:13px}
+.card-sub{margin:0 0 12px;max-width:72ch}
+.card-h .badge{margin-left:2px}
+.qris-form{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px}
+.qr-col{display:flex;flex-direction:column}
+.qr-file{position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:0;
+  opacity:0;overflow:hidden}
+.qr-drop{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;min-height:220px;margin:0;padding:24px 20px;text-align:center;font-weight:400;
+  background:var(--surface);border:1px dashed var(--line);
+  border-color:color-mix(in srgb,var(--ink-2) 55%,transparent);border-radius:var(--radius);
+  cursor:pointer;transition:border-color .15s var(--ease)}
+.qr-drop *{pointer-events:none}
+.qr-drop:hover,.qr-drop.drag{border-color:var(--ink)}
+.qr-drop.drag{border-style:solid}
+.qr-file:focus-visible+.qr-drop{outline:2px solid var(--focus);outline-offset:2px}
+.qr-drop strong{font-size:14px;font-weight:500;color:var(--ink)}
+.qr-drop .muted{max-width:30ch}
+.qr-drop-ico{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;
+  margin-bottom:4px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.qr-drop-ico svg{width:20px;height:20px}
+.qr-drop img{max-width:100%;max-height:140px;margin-bottom:4px;border:1px solid var(--line);
+  border-radius:var(--radius-s)}
+.qr-drop.has-img .qr-drop-ico{display:none}
+.scan-msg{margin:10px 0 0;font-size:13px;color:var(--ink-2)}
+.scan-msg:empty{display:none}
+.scan-msg[data-state="ok"]{color:var(--ok-ink)}
+.scan-msg[data-state="bad"]{color:var(--bad-ink)}
+.hint{margin:0;font-size:13px;line-height:1.45;color:var(--ink-2)}
+.qr-col .hint{margin-top:10px}
+.field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.field-row label{margin-top:0}
+.opt{margin-left:4px;font-size:12px;font-weight:400;color:var(--ink-2)}
+textarea.mono{line-height:1.5;resize:vertical}
+.form-actions{display:flex;justify-content:flex-end}
+.form-actions button{margin:0}
+@media (max-width:899px){
+  .qris-form{grid-template-columns:1fr;gap:16px}
+  .qr-drop{min-height:176px}
+}
+@media (max-width:560px){
+  .field-row{grid-template-columns:1fr}
+}
+
 /* --- keadaan kosong --- */
 .empty{text-align:center;padding:28px 16px 8px}
 .empty .e-ico{display:inline-flex;align-items:center;justify-content:center;
@@ -1572,46 +1618,92 @@ document.getElementById('qr').innerHTML = qr.createSvgTag({{cellSize:4, margin:8
                if inv["status"] == "pending" else ""))
 
 
-def qris_page(session, qris_list: list, error: str = "", ok: str = "") -> str:
-    rows = "".join(
-        f"<tr><td>{esc(q['label'])}</td><td>{esc(q['provider'])}</td>"
-        f"<td>{esc(q['nmid'] or '-')}</td>"
-        f"<td>{active_badge(q['usable'])}</td><td>{ts(q['created_at'])}</td></tr>"
-        for q in qris_list)
-    body = (f"<table><tr><th scope=\"col\">Label</th><th scope=\"col\">Provider</th>"
-            f"<th scope=\"col\">NMID</th><th scope=\"col\">Status</th>"
-            f"<th scope=\"col\">Dibuat</th></tr>{rows}</table>"
-            if rows else _empty_state(
-                _ICON_QR, "Belum ada QRIS",
-                "Tambahkan QRIS toko Anda di formulir bawah — ini langkah pertama "
-                "agar tagihan bisa dibuat. Gambar QR tidak pernah dikirim ke server; "
-                "pembacaannya terjadi di browser Anda."))
-    return layout("Akun QRIS", session, f"""
-<div class="card"><h2>Akun QRIS</h2>{flash(error, ok)}
-<p class="muted">QRIS adalah kode QR pembayaran toko Anda (dari DANA, GoPay
-Merchant, bank, dll). Sistem membuat QR dinamis dari QRIS ini untuk setiap
-tagihan, dan uangnya masuk ke akun QRIS tersebut seperti biasa.</p>
-{body}</div>
-<div class="card"><h3>Tambah QRIS</h3>
-<p class="muted">Cara termudah: buka aplikasi merchant Anda (mis. DANA Bisnis),
-tampilkan QR statis toko, tangkap layar (screenshot), lalu unggah gambarnya
-di bawah. Teks QR akan terisi otomatis.</p>
+_ICON_UPLOAD = _icon("M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 001 1h14a1 1 0 001-1v-4")
+_ICON_PLUS = _icon("M12 5v14M5 12h14")
+_PROVIDER_NAMES = {"dana": "DANA", "gopay": "GoPay", "ovo": "OVO",
+                   "shopeepay": "ShopeePay", "linkaja": "LinkAja", "bca": "BCA",
+                   "bri": "BRI", "bni": "BNI", "mandiri": "Mandiri", "bsi": "BSI"}
+
+
+def _provider_name(raw) -> str:
+    """Nama provider untuk tampilan; nilai yang tersimpan tidak diubah."""
+    raw = (raw or "").strip()
+    return _PROVIDER_NAMES.get(raw.lower(), raw)
+
+
+def qris_page(session, qris_list: list, error: str = "", ok: str = "",
+              form: dict | None = None) -> str:
+    form = form or {}
+
+    def val(name: str) -> str:
+        return esc(form.get(name, ""))
+
+    def row(q) -> str:
+        provider = esc(_provider_name(q["provider"])) or "Provider belum diisi"
+        nmid = (f"<span class='mono'>{esc(q['nmid'])}</span>" if q["nmid"]
+                else "<span class='muted'>Tidak diisi</span>")
+        return (f"<tr><td><strong>{esc(q['label'])}</strong>"
+                f"<span class='sub'>{provider}</span></td><td>{nmid}</td>"
+                f"<td>{active_badge(q['usable'])}</td><td>{ts(q['created_at'])}</td></tr>")
+
+    if qris_list:
+        body = ("<table><tr><th scope=\"col\">QRIS</th><th scope=\"col\">NMID</th>"
+                "<th scope=\"col\">Status</th><th scope=\"col\">Ditambahkan</th></tr>"
+                + "".join(row(q) for q in qris_list) + "</table>")
+        head_extra = (f"<span class='badge'>{len(qris_list)}</span></h3>"
+                      "<a class='btn ghost sm' href='#tambah'>+ Tambah QRIS</a>")
+    else:
+        body = _empty_state(
+            _ICON_QR, "Belum ada QRIS",
+            "Tambahkan QRIS toko Anda lewat formulir di bawah. Ini langkah "
+            "pertama agar tagihan bisa dibuat.")
+        head_extra = "</h3>"
+    providers = "".join(f"<option value='{k}'>{v}</option>"
+                        for k, v in _PROVIDER_NAMES.items())
+    return layout("Akun QRIS", session, f"""{flash(error, ok)}
+<section class="card"><div class="card-h"><h3>{_ICON_QR}QRIS terdaftar {head_extra}</div>
+<p class="muted card-sub">Setiap tagihan memakai QR dinamis yang dibuat dari QRIS di
+sini. Uang tetap masuk ke akun QRIS Anda seperti biasa.</p>
+{body}</section>
+<section class="card" id="tambah"><div class="card-h"><h3>{_ICON_PLUS}Tambah QRIS</h3></div>
 <form method="post" action="/qris">{csrf_input(session)}
-<label for="f-label">Label</label><input id="f-label" name="label" required maxlength="100" placeholder="QRIS Kasir 1">
-<p class="muted">Nama bebas untuk membedakan QRIS bila Anda punya lebih dari satu.</p>
-<label for="f-provider">Provider</label><input id="f-provider" name="provider" maxlength="50" placeholder="dana / gopay / bca / bri / …">
-<p class="muted">Aplikasi tempat QRIS ini diterbitkan, mis. dana, gopay, bca.</p>
-<label for="f-nmid">NMID (opsional)</label>
-<input id="f-nmid" name="nmid" maxlength="32" placeholder="ID0000000000000">
-<p class="muted">Nomor identitas merchant yang tercetak di stiker QRIS (diawali
-"ID"). Boleh dikosongkan; berguna sebagai pengaman agar tagihan tidak salah QRIS.</p>
-<label for="payload">Teks QR statis (terisi otomatis dari gambar)</label>
-<textarea id="payload" name="static_payload" rows="4" required maxlength="2048" placeholder="000201010211…"></textarea>
-<label for="qrfile">Unggah gambar QR statis</label>
-<p class="muted">Tangkapan layar / foto QR statis Anda (atau tempel gambar dengan Ctrl+V):</p>
-<input type="file" id="qrfile" accept="image/*">
-<p id="scanmsg" class="muted" role="status" aria-live="polite"></p>
-<button type="submit">Simpan</button></form></div>""" + _QR_SCAN_SCRIPT)
+<div class="qris-form">
+<div class="qr-col">
+<input type="file" id="qrfile" class="qr-file" accept="image/*" aria-describedby="qr-note">
+<label class="qr-drop" id="qrdrop" for="qrfile">
+<img id="qrpreview" alt="Pratinjau gambar QR yang diunggah" hidden>
+<span class="qr-drop-ico">{_ICON_UPLOAD}</span>
+<strong>Unggah gambar QR statis</strong>
+<span class="muted">Pilih tangkapan layar, seret ke sini, atau tempel dengan Ctrl+V.</span>
+</label>
+<p id="scanmsg" class="scan-msg" role="status" aria-live="polite"></p>
+<p id="qr-note" class="hint">Buka aplikasi merchant (mis. DANA Bisnis), tampilkan QR statis
+toko, lalu tangkap layar. Gambar dibaca di browser Anda dan tidak dikirim ke server.</p>
+</div>
+<div class="qr-fields">
+<div class="field-row">
+<div><label for="f-label">Label</label>
+<input id="f-label" name="label" required maxlength="100" placeholder="QRIS Kasir 1"
+ value="{val('label')}" aria-describedby="h-label">
+<p class="hint" id="h-label">Nama untuk membedakan QRIS bila Anda punya lebih dari satu.</p></div>
+<div><label for="f-provider">Provider <span class="opt">opsional</span></label>
+<input id="f-provider" name="provider" maxlength="50" list="qris-providers" placeholder="dana"
+ value="{val('provider')}" aria-describedby="h-provider" autocomplete="off">
+<datalist id="qris-providers">{providers}</datalist>
+<p class="hint" id="h-provider">Aplikasi atau bank penerbit QRIS ini.</p></div>
+</div>
+<label for="f-nmid">NMID <span class="opt">opsional</span></label>
+<input id="f-nmid" class="mono" name="nmid" maxlength="32" placeholder="ID0000000000000"
+ value="{val('nmid')}" aria-describedby="h-nmid" autocomplete="off">
+<p class="hint" id="h-nmid">Nomor di stiker QRIS, diawali "ID". Mencegah tagihan memakai QRIS yang salah.</p>
+<label for="payload">Teks QR statis</label>
+<textarea id="payload" class="mono" name="static_payload" rows="4" required maxlength="2048"
+ placeholder="000201010211…" aria-describedby="h-payload" spellcheck="false">{val('static_payload')}</textarea>
+<p class="hint" id="h-payload">Terisi otomatis setelah gambar terbaca. Bisa juga ditempel manual.</p>
+</div>
+</div>
+<div class="card-f form-actions"><button type="submit">Simpan QRIS</button></div>
+</form></section>""" + _QR_SCAN_SCRIPT)
 
 
 _AMOUNT_JS = """<script>(function(){
@@ -1637,31 +1729,57 @@ _QR_SCAN_SCRIPT = """
   var input = document.getElementById('qrfile');
   var area = document.getElementById('payload');
   var msg = document.getElementById('scanmsg');
+  var drop = document.getElementById('qrdrop');
+  var preview = document.getElementById('qrpreview');
+  function say(text, state) {
+    msg.textContent = text;
+    if (state) msg.setAttribute('data-state', state); else msg.removeAttribute('data-state');
+  }
+  function scan(img) {
+    var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(data.data, data.width, data.height);
+  }
   function decodeFile(file) {
     if (!file) return;
-    msg.textContent = 'Memindai gambar…';
-    var img = new Image();
-    img.onload = function () {
-      var scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-      var canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(img.src);
-      var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      var code = jsQR(data.data, data.width, data.height);
-      if (code && code.data) {
-        area.value = code.data.trim();
-        msg.textContent = 'Payload terbaca (' + code.data.length + ' karakter). Periksa lalu simpan.';
-      } else {
-        msg.textContent = 'QR tidak terbaca. Coba gambar yang lebih jelas/tegak, atau tempel payload manual.';
-      }
+    if (file.type && file.type.indexOf('image/') !== 0) { say('Berkas ini bukan gambar.', 'bad'); return; }
+    say('Memindai gambar…');
+    // Dibaca sebagai data: URL karena CSP img-src tidak mengizinkan blob:.
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        preview.src = reader.result;
+        preview.hidden = false;
+        drop.classList.add('has-img');
+        drop.querySelector('strong').textContent = 'Ganti gambar QR';
+        var code = scan(img);
+        if (code && code.data) {
+          area.value = code.data.trim();
+          say('QR terbaca (' + area.value.length + ' karakter). Periksa data lalu simpan.', 'ok');
+        } else {
+          say('QR tidak terbaca. Coba gambar yang lebih jelas dan tegak, atau tempel teks QR secara manual.', 'bad');
+        }
+      };
+      img.onerror = function () { say('Gambar tidak bisa dibuka.', 'bad'); };
+      img.src = reader.result;
     };
-    img.onerror = function () { msg.textContent = 'Gambar tidak bisa dibuka.'; };
-    img.src = URL.createObjectURL(file);
+    reader.onerror = function () { say('Gambar tidak bisa dibaca.', 'bad'); };
+    reader.readAsDataURL(file);
   }
   input.addEventListener('change', function () { decodeFile(input.files[0]); });
+  drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', function () { drop.classList.remove('drag'); });
+  drop.addEventListener('drop', function (e) {
+    e.preventDefault();
+    drop.classList.remove('drag');
+    decodeFile(e.dataTransfer && e.dataTransfer.files[0]);
+  });
   document.addEventListener('paste', function (e) {
     var items = (e.clipboardData || {}).items || [];
     for (var i = 0; i < items.length; i++) {

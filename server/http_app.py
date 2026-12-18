@@ -1813,7 +1813,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._html(400, tpl.qris_page(
                         session, rows,
                         f"{field_label} terlalu panjang — maksimal "
-                        f"{limit} karakter."))
+                        f"{limit} karakter.", form=form))
             payload = form.get("static_payload", "").strip().replace("\n", "").replace("\r", "")
             # Payload QRIS asli ±200 karakter; payload rakitan ber-CRC sah
             # dengan banyak tag bisa tersimpan raksasa dan membebani
@@ -1824,7 +1824,7 @@ class Handler(BaseHTTPRequestHandler):
                     (mid,)).fetchall()
                 return self._html(400, tpl.qris_page(
                     session, rows,
-                    "Payload QRIS terlalu panjang — maksimal 2048 karakter."))
+                    "Payload QRIS terlalu panjang — maksimal 2048 karakter.", form=form))
             try:
                 tags = dict(parse_tlv(payload))
                 if tags.get("00") != "01" or not verify_crc(payload):
@@ -1833,7 +1833,8 @@ class Handler(BaseHTTPRequestHandler):
                 rows = c.execute(
                     "SELECT * FROM qris_accounts WHERE merchant_id=?", (mid,)).fetchall()
                 return self._html(400, tpl.qris_page(
-                    session, rows, "Payload QRIS tidak valid (gagal parse/CRC)."))
+                    session, rows, "Payload QRIS tidak valid (gagal parse/CRC).",
+                    form=form))
             c.execute(
                 "INSERT INTO qris_accounts (id, merchant_id, label, provider, "
                 "static_payload, nmid, usable, created_at) VALUES (?,?,?,?,?,?,1,?)",
