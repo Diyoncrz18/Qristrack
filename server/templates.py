@@ -307,6 +307,7 @@ details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
 .pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
 .inv-card td a{overflow-wrap:anywhere}
 @media (max-width:720px){.inv-card table{min-width:0}}
+@media (min-width:721px){.inv-card td.num .sub{white-space:nowrap}}
 @media (max-width:560px){
   .card-h{flex-wrap:wrap}
   .card-h-actions{flex-basis:100%}
@@ -1067,7 +1068,10 @@ def layout(title: str, session, content: str, allow_register: bool = True,
                '<span class="sp"></span>' + _THEME_BUTTON)
         header_class = ""
     active_js = (
+        # Tab di dalam <main> (mis. filter tagihan) menandai dirinya dari server;
+        # path-nya sama untuk semua tab, jadi jangan ikut ditandai di sini.
         "<script>document.querySelectorAll('nav a').forEach(function(a){"
+        "if(a.closest('main'))return;"
         "if(location.pathname===a.getAttribute('href')||"
         "location.pathname.startsWith(a.getAttribute('href')+'/'))"
         "a.setAttribute('aria-current','page')});</script>"
@@ -1313,21 +1317,26 @@ _RELOAD_GUARD = (
 )
 
 
-def _poll_script(snapshot: dict, url: str) -> str:
+def _poll_script(snapshot: dict, url: str, reload_on_missing: bool = False) -> str:
     """Polling status invoice; muat ulang hanya bila status berubah dan
-    pengguna sedang tidak berinteraksi (tidak membajak fokus/scroll)."""
+    pengguna sedang tidak berinteraksi (tidak membajak fokus/scroll).
+
+    reload_on_missing: muat ulang juga bila tagihan di snapshot tidak lagi
+    ada di respons (daftar terfilter: tagihan yang berubah status keluar)."""
     import json as _json
     snap = _json.dumps(snapshot).replace("</", "<\\/")
     return (
         "<script>(function(){"
         f"var snap={snap};var url={js_str(url)};"
+        f"var miss={'true' if reload_on_missing else 'false'};"
         + _RELOAD_GUARD +
         "setInterval(function(){"
         "fetch(url,{headers:{'Accept':'application/json'}})"
         ".then(function(r){return r.json();})"
-        ".then(function(d){var list=d.invoices||[d];"
-        "for(var i=0;i<list.length;i++){var it=list[i];"
-        "if(snap[it.id]!==undefined&&snap[it.id]!==it.status){qrisReload();return;}}})"
+        ".then(function(d){var list=d.invoices||[d];var seen=0;"
+        "for(var i=0;i<list.length;i++){var it=list[i];if(snap[it.id]!==undefined){seen++;"
+        "if(snap[it.id]!==it.status){qrisReload();return;}}}"
+        "if(miss&&seen<Object.keys(snap).length)qrisReload();})"
         ".catch(function(){});"
         # 1 dtk agar status lunas tampil < 3 dtk setelah notifikasi masuk.
         "},1000);})();</script>"
@@ -1603,7 +1612,7 @@ def invoices_page(session, invoices: list, status: str | None = None,
 <p class="muted card-sub">Total bayar adalah nominal ditambah kode unik Rp1 sampai Rp999, supaya pembayaran cocok otomatis ke tagihan yang benar.</p>
 <nav class="filter" aria-label="Saring status tagihan">{tabs}</nav>
 {body}{pager}</section>"""
-        + _poll_script({i["id"]: i["status"] for i in invoices}, poll))
+        + _poll_script({i["id"]: i["status"] for i in invoices}, poll, reload_on_missing=True))
 
 
 def invoice_new_page(session, qris_list: list, error: str = "",

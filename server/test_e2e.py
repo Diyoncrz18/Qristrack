@@ -1489,6 +1489,14 @@ try:
     check("tagihan: deskripsi di-escape", "&lt;b&gt;tebal" in h_c1 and "<b>tebal" not in h_c1)
     check("tagihan: lunas tanpa paid_at", "Halaman uji lunas" in h_paid and "Dibayar None" not in h_paid)
     check("tagihan: polling membawa filter", "format=json&status=cancelled" in h_c1)
+    _, h_c2 = req("GET", "/invoices?status=cancelled&page=2")
+    check("tagihan: halaman 2 kembali ke halaman 1 terfilter",
+          "href='/invoices?status=cancelled'>Sebelumnya" in h_c2)
+    check("tagihan: polling halaman 2 membawa halaman", "format=json&status=cancelled&page=2" in h_c2)
+    # Di tab terfilter, tagihan yang berubah status keluar dari daftar polling.
+    check("tagihan: polling muat ulang bila tagihan keluar dari daftar", "var miss=true" in h_c1)
+    # Penanda menu aktif hanya untuk navigasi aplikasi, bukan tab di dalam <main>.
+    check("tagihan: penanda menu melewati tab konten", "a.closest('main')" in h_c1)
 
     print(f"\nSemua {len(PASS)} pemeriksaan lolos.")
 finally:
