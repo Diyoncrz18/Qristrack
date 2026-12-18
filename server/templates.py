@@ -388,11 +388,12 @@ textarea.mono{line-height:1.5;resize:vertical}
 .dev-steps{margin:0}
 .dev-steps li{margin:6px 0}
 /* Lebar kolom tetap agar tabel HP dicabut sejajar dengan tabel utama. */
-@media (min-width:721px){.dev-card td.last{white-space:nowrap}
+@media (min-width:721px){
   .dev-card table{table-layout:fixed}
   .dev-card th:nth-child(2){width:24%}
   .dev-card th:nth-child(3){width:18%}
-  .dev-card th:nth-child(4){width:104px}}
+  .dev-card th:nth-child(4){width:104px}
+}
 .pair-host code{display:inline-block;max-width:100%;overflow-wrap:anywhere;vertical-align:top}
 .pair-steps{margin:4px 0 12px;padding-left:20px;font-size:13px;color:var(--ink-2)}
 .pair-steps li{margin:2px 0}
