@@ -287,6 +287,26 @@ try:
     check("tautan Daftar sembunyi saat pendaftaran tutup",
           '"/register"' not in _tpl_pub.landing_page(allow_register=False)
           and '"/register"' in _tpl_pub.landing_page(allow_register=True))
+    _lg = _tpl_pub.login_page()
+    _lg_main = _lg.split("<main", 1)[1].split("</main>", 1)[0]
+    check("halaman login: panel asap dan formulir",
+          "class='auth-wrap'" in _lg and "<canvas id='smoke'" in _lg
+          and 'action="/login"' in _lg_main)
+    check("halaman login: tombol lihat password",
+          "aria-controls='f-password'" in _lg_main and "qrisTogglePw" in _lg)
+    check("halaman login: tautan Daftar ikut status pendaftaran",
+          "href='/register'" in _lg_main
+          and "href='/register'" not in _tpl_pub.login_page(allow_register=False))
+    _lg_err = _tpl_pub.login_page("Email atau password salah.", email="a@b.id")
+    check("halaman login: pesan salah dan email diisi ulang",
+          "role='alert'" in _lg_err and 'value="a@b.id"' in _lg_err)
+    check("halaman login: email di-escape",
+          "<b>" not in _tpl_pub.login_page(email="<b>@x.id"))
+    check("halaman login: tanpa tanda pisah panjang", "\u2014" not in _lg_main)
+    _rg_main = _tpl_pub.register_page().split("<main", 1)[1].split("</main>", 1)[0]
+    check("halaman daftar: konsep sama dengan login",
+          "aria-controls='f-password-2'" in _rg_main and 'minlength="8" maxlength="256"' in _rg_main
+          and 'href="/login"' in _rg_main and "\u2014" not in _rg_main)
 
     status, hdrs, _ = raw_req("GET", "/healthz")
     check("header Server tanpa versi Python",

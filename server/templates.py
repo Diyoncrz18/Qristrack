@@ -621,6 +621,85 @@ html.norise main .card,html.norise main .hero,html.norise main .qs-step{animatio
 .pay-wait .dot{width:10px;height:10px;border-radius:50%;background:var(--warn-ink);
   animation:pulse-dot 1.8s ease-in-out infinite}
 .pay-count{font-variant-numeric:tabular-nums;font-weight:600}
+/* --- halaman masuk dan daftar: panel asap di kiri, formulir di kanan --- */
+.auth-wrap{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:12px;
+  min-height:100vh;min-height:100dvh;padding:12px}
+.auth-art{position:relative;min-height:0}
+.auth-sheet{position:absolute;inset:0;border-radius:24px;background:var(--surface-2)}
+.auth-sheet.s1{transform:rotate(-1.4deg)}
+.auth-sheet.s2{transform:rotate(.9deg);background:var(--surface);box-shadow:var(--shadow)}
+.auth-paper{position:relative;height:100%;overflow:hidden;border-radius:24px;
+  border:1px solid var(--line);box-shadow:var(--shadow-lift);
+  background:radial-gradient(55% 45% at 30% 38%,color-mix(in srgb,var(--ink) 12%,transparent),transparent 70%),
+    radial-gradient(40% 35% at 68% 62%,var(--accent-bg),transparent 70%),var(--surface)}
+.auth-paper canvas{position:absolute;inset:0;width:100%;height:100%;display:block;
+  opacity:0;transition:opacity .8s var(--ease)}
+.auth-paper canvas.on{opacity:1}
+.auth-paper::after{content:"";position:absolute;inset:auto 0 0;height:45%;pointer-events:none;
+  background:linear-gradient(to top,var(--surface) 10%,transparent)}
+.auth-grain{position:absolute;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+html[data-theme="dark"] .auth-grain{mix-blend-mode:soft-light}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) .auth-grain{mix-blend-mode:soft-light}}
+.auth-brand{position:absolute;z-index:1;left:20px;top:20px;display:inline-flex;align-items:center;
+  gap:10px;padding:5px 14px 5px 5px;border-radius:999px;background:var(--surface);
+  border:1px solid var(--line);color:var(--ink);font-weight:600;letter-spacing:-.02em;
+  text-decoration:none}
+.auth-quote{position:absolute;z-index:1;left:28px;right:28px;bottom:28px;max-width:24rem}
+.auth-quote p{margin:0;font-size:28px;font-weight:500;line-height:1.12;letter-spacing:-.035em;
+  text-wrap:balance}
+.auth-quote small{display:block;margin-top:10px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+main.auth-main{position:relative;display:flex;align-items:center;justify-content:center;
+  max-width:none;margin:0;padding:72px 20px 56px}
+.auth-form{width:100%;max-width:360px}
+.auth-form h1{margin:0;font-size:34px;font-weight:600;line-height:1.05;letter-spacing:-.04em;
+  text-wrap:balance}
+.auth-form .lede{margin:12px 0 0;font-size:15px;color:var(--ink-2);text-wrap:pretty}
+.auth-form .err{margin:24px 0 0}
+.auth-form form{margin-top:28px}
+.auth-form label{font-size:13px;margin:18px 0 8px}
+.auth-form input{min-height:48px;margin:0;padding:0 16px;font-size:15px;border-radius:14px}
+.auth-form input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-bg)}
+.auth-form .hint{margin-top:8px}
+.pw-field{position:relative}
+.pw-field input{padding-right:52px}
+.pw-toggle{position:absolute;right:6px;top:6px;width:36px;height:36px;min-height:0;margin:0;
+  padding:0;border-radius:10px;background:transparent;color:var(--ink-2)}
+.pw-toggle:hover{background:var(--surface-2);color:var(--ink)}
+.pw-toggle svg{width:18px;height:18px}
+.pw-toggle svg+svg,.pw-toggle[aria-pressed="true"] svg{display:none}
+.pw-toggle[aria-pressed="true"] svg+svg{display:block}
+main.auth-main form button.auth-submit{width:100%;min-height:48px;margin-top:28px;
+  border-radius:14px;font-size:15px;gap:8px}
+.auth-submit svg{width:16px;height:16px;transition:transform .3s var(--ease)}
+.auth-submit:hover svg{transform:translateX(2px)}
+.auth-submit.busy{pointer-events:none}
+.auth-submit.busy>*{display:none}
+.auth-submit.busy::after{content:"";width:18px;height:18px;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
+.auth-alt{margin:28px 0 0;text-align:center;font-size:13px;color:var(--ink-2)}
+.auth-alt a{color:var(--ink);font-weight:500}
+.auth-foot{margin:40px 0 0;text-align:center;font-size:12px;color:var(--ink-2)}
+.auth-foot a{color:var(--ink-2)}
+.auth-foot a:hover{color:var(--ink)}
+button.auth-theme{position:absolute;right:20px;top:20px;height:36px;min-height:0;margin:0;
+  padding:0 14px 0 10px;border-radius:999px;background:var(--surface);color:var(--ink);
+  border-color:var(--line);font-size:13px}
+button.auth-theme:hover{background:var(--surface-2)}
+.auth-rise{animation:auth-rise .9s cubic-bezier(.22,1,.36,1) backwards;
+  animation-delay:calc(.12s + var(--i,0) * .07s)}
+@keyframes auth-rise{from{opacity:0;transform:translateY(10px);filter:blur(8px)}}
+@media (max-width:899px){
+  .auth-wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .auth-art{height:36vh;min-height:240px;max-height:360px}
+  main.auth-main{align-items:flex-start;padding:64px 20px 40px}
+  button.auth-theme{top:12px;right:12px}
+}
+@media (max-width:639px){
+  .auth-quote{display:none}
+  .auth-paper::after{display:none}
+  .auth-form h1{font-size:30px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
   html{scroll-behavior:auto}}
 """
@@ -1298,35 +1377,167 @@ ini melalui kanal yang sudah Anda kenal.</p>
                     "bantuan setup, atau laporan masalah.")
 
 
+_ICON_EYE = _icon("M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z")
+_ICON_EYE_OFF = _icon("M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 5.2A10 10 0 0112 5c6.4 0 10 7 10 7"
+                      "a17 17 0 01-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a10 10 0 005.4-1.6")
+_ICON_ARROW = _icon("M5 12h14M13 6l6 6-6 6")
+
+# Asap: noise fBm yang dibengkokkan dua kali (domain warping), diaduk penunjuk.
+# Terang: tinta di atas kertas; gelap: asap pucat. Urat hijau mengikuti tepi asap.
+_SMOKE_FS = """#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 R;uniform float T;uniform vec2 M;uniform float D;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);
+for(int i=0;i<5;i++){v+=a*n(p);p=m*p+vec2(1.7,9.2);a*=.5;}return v;}
+void main(){vec2 uv=gl_FragCoord.xy/R;float ar=R.x/R.y;
+vec2 p=vec2(uv.x*ar,uv.y)*1.3;float t=T*.06;
+vec2 d=p-vec2(M.x*ar,M.y)*1.3;p+=vec2(-d.y,d.x)*exp(-dot(d,d)*1.8)*.5;
+vec2 q=vec2(fbm(p+vec2(0.,t)),fbm(p+vec2(5.2,1.3)-t*.8));
+vec2 r=vec2(fbm(p+3.*q+vec2(1.7,9.2)+t*1.1),fbm(p+3.*q+vec2(8.3,2.8)-t));
+float f=fbm(p+2.5*r+vec2(t*.4,-t*.3));
+float s=smoothstep(.3,.86,f);s*=s;
+float rim=smoothstep(.55,.75,f)*(1.-smoothstep(.75,.95,f));
+float vein=(1.-smoothstep(0.,.035,abs(f-.6)))*smoothstep(.45,.65,r.y);
+vec3 lit=mix(vec3(1.),vec3(.04),s*.82);lit=mix(lit,vec3(.086,.639,.29),vein*.75);
+vec3 drk=vec3(.039)+vec3(.8,.81,.79)*s*.6+vec3(.9)*rim*.07+vec3(.29,.87,.5)*vein*.8;
+vec3 c=mix(lit,drk,D)+(h(gl_FragCoord.xy+fract(t))-.5)/255.;
+gl_FragColor=vec4(c,1.);}"""
+
+_AUTH_JS = """<script>
+function qrisTogglePw(b){var i=document.getElementById(b.getAttribute('aria-controls'));
+var on=i.type==='password';i.type=on?'text':'password';b.setAttribute('aria-pressed',on);
+b.setAttribute('aria-label',on?'Sembunyikan password':'Tampilkan password');}
+function qrisPaintAuthTheme(){var b=document.getElementById('auth-theme');if(!b)return;
+b.innerHTML=(qrisIsDark()?QRIS_MOON:QRIS_SUN)+'<span>'+qrisThemeName()+'</span>';
+b.setAttribute('aria-label','Mode tampilan: '+qrisThemeName()+'. Klik untuk ganti.');}
+qrisPaintAuthTheme();
+(function(){var f=document.querySelector('.auth-form form');if(!f)return;
+var b=f.querySelector('.auth-submit');
+f.addEventListener('submit',function(e){if(b.classList.contains('busy')){e.preventDefault();return;}
+b.classList.add('busy');b.setAttribute('aria-busy','true');});
+window.addEventListener('pageshow',function(){b.classList.remove('busy');b.removeAttribute('aria-busy');});})();
+(function(){var c=document.getElementById('smoke');if(!c||!window.WebGLRenderingContext)return;
+var gl=c.getContext('webgl',{antialias:false,alpha:false,depth:false,powerPreference:'low-power'});
+if(!gl)return;
+function sh(k,s){var o=gl.createShader(k);gl.shaderSource(o,s);gl.compileShader(o);return o;}
+var pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,""" + json.dumps(_SMOKE_FS) + """));
+gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;
+gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+var al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);
+gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+var uR=gl.getUniformLocation(pr,'R'),uT=gl.getUniformLocation(pr,'T'),
+uM=gl.getUniformLocation(pr,'M'),uD=gl.getUniformLocation(pr,'D');
+var rm=window.matchMedia('(prefers-reduced-motion: reduce)');
+var m={x:.7,y:.4,tx:.7,ty:.4},dark=qrisIsDark()?1:0,shade=dark,t0=performance.now(),last=0,raf=0;
+function now(){return 40+(performance.now()-t0)/1000;}
+function draw(t){gl.uniform2f(uR,c.width,c.height);gl.uniform1f(uT,t);
+gl.uniform2f(uM,m.x,m.y);gl.uniform1f(uD,shade);gl.drawArrays(gl.TRIANGLES,0,3);}
+function frame(ts){raf=requestAnimationFrame(frame);if(ts-last<31)return;
+var dt=Math.min((ts-last)/1000,.1);last=ts;var k=Math.min(1,dt*2.2);
+m.x+=(m.tx-m.x)*k;m.y+=(m.ty-m.y)*k;shade+=(dark-shade)*Math.min(1,dt*3.5);draw(now());}
+function play(){cancelAnimationFrame(raf);raf=0;
+if(rm.matches||document.hidden){shade=dark;draw(40);}else{raf=requestAnimationFrame(frame);}}
+function fit(){var s=Math.min(window.devicePixelRatio||1,2)*.4;
+c.width=Math.max(1,Math.round(c.clientWidth*s));c.height=Math.max(1,Math.round(c.clientHeight*s));
+gl.viewport(0,0,c.width,c.height);draw(rm.matches?40:now());}
+if(window.ResizeObserver)new ResizeObserver(fit).observe(c);else window.addEventListener('resize',fit);
+fit();c.classList.add('on');
+c.parentNode.addEventListener('pointermove',function(e){var b=c.getBoundingClientRect();
+m.tx=(e.clientX-b.left)/b.width;m.ty=1-(e.clientY-b.top)/b.height;});
+function retheme(){dark=qrisIsDark()?1:0;if(!raf){shade=dark;draw(40);}}
+new MutationObserver(retheme).observe(document.documentElement,
+{attributes:true,attributeFilter:['data-theme']});
+var cs=window.matchMedia('(prefers-color-scheme: dark)');
+if(cs.addEventListener){cs.addEventListener('change',retheme);rm.addEventListener('change',play);}
+document.addEventListener('visibilitychange',play);play();})();
+</script>"""
+
+
+def _pw_field(fid: str, autocomplete: str, extra: str = "") -> str:
+    return (f'<div class="pw-field"><input id="{fid}" name="password" type="password" '
+            f'required{extra} autocomplete="{autocomplete}">'
+            f"<button type='button' class='pw-toggle' aria-controls='{fid}' aria-pressed='false' "
+            f"aria-label='Tampilkan password' onclick='qrisTogglePw(this)'>"
+            f"{_ICON_EYE}{_ICON_EYE_OFF}</button></div>")
+
+
+def _auth_page(title: str, heading: str, lede: str, body: str, description: str) -> str:
+    """Halaman masuk/daftar: panel asap WebGL di kiri, formulir di kanan.
+    Tanpa header dan footer dasbor; tema tetap memakai qris-theme."""
+    return (
+        f"<!doctype html><html lang='id'><head><meta charset='utf-8'>"
+        f"<meta name='viewport' content='width=device-width,initial-scale=1'>{_FAVICON}"
+        f"<title>{esc(title)} · QRISTrack</title>"
+        f"<meta name='description' content='{esc(description)}'>"
+        f"<meta property='og:title' content='{esc(title)} · QRISTrack'>"
+        f"<meta property='og:description' content='{esc(description)}'>"
+        f"<meta property='og:type' content='website'>"
+        f"{_THEME_SCRIPT}<style>{CSS}</style></head>"
+        f"<body><a class='skip' href='#konten'>Lewati ke konten</a><div class='auth-wrap'>"
+        f"<div class='auth-art'>"
+        f"<div class='auth-sheet s1' aria-hidden='true'></div>"
+        f"<div class='auth-sheet s2' aria-hidden='true'></div>"
+        f"<div class='auth-paper'><canvas id='smoke' aria-hidden='true'></canvas>"
+        f"<div class='auth-grain' aria-hidden='true'></div>"
+        f"<a class='auth-brand auth-rise' href='/' aria-label='QRISTrack, ke beranda'>"
+        f"<span class='logo-tile'>{_logo_svg()}</span>QRISTrack</a>"
+        f"<div class='auth-quote auth-rise' style='--i:1'>"
+        f"<p>Pembayaran masuk, tagihan lunas sendiri.</p>"
+        f"<small>Verifikasi QRIS statis dari notifikasi HP toko, tanpa biaya per transaksi.</small>"
+        f"</div></div></div>"
+        f"<main class='auth-main' id='konten'>"
+        f"<button type='button' class='auth-theme' id='auth-theme' "
+        f"onclick='qrisCycleTheme();qrisPaintAuthTheme()' aria-label='Ganti mode tampilan'>"
+        f"{_MOON_SVG}</button>"
+        f"<div class='auth-form'>"
+        f"<h1 class='auth-rise' style='--i:2'>{heading}</h1>"
+        f"<p class='lede auth-rise' style='--i:3'>{lede}</p>{body}"
+        f"<p class='auth-foot auth-rise' style='--i:7'><a href='/'>Beranda</a> · "
+        f"<a href='/contact'>Kontak</a> · <a href='/api/docs'>Dokumentasi API</a></p>"
+        f"</div></main></div>{_AUTH_JS}</body></html>"
+    )
+
+
 def login_page(error: str = "", allow_register: bool = True,
                email: str = "") -> str:
-    reg = "<p>Belum punya akun? <a href='/register'>Daftar</a></p>" if allow_register else ""
-    return layout("Masuk", None, f"""
-<div class="card" style="max-width:420px;margin:40px auto">
-<h2>Masuk</h2>{flash(error)}
-<form method="post" action="/login">
-<label for="f-email">Email</label><input id="f-email" name="email" type="email" required maxlength="150" autocomplete="email" value="{esc(email)}">
-<label for="f-password">Password</label><input id="f-password" name="password" type="password" required autocomplete="current-password">
-<button type="submit">Masuk</button></form>{reg}</div>""",
-        allow_register=allow_register,
-        description="Masuk ke dashboard QRISTrack untuk mengelola "
-                    "tagihan, QRIS, dan perangkat listener Anda.")
+    reg = ("<p class='auth-alt auth-rise' style='--i:6'>Belum punya akun? "
+           "<a href='/register'>Daftar</a></p>") if allow_register else ""
+    return _auth_page(
+        "Masuk", "Selamat datang kembali",
+        "Masuk untuk memantau tagihan, QRIS, dan HP listener toko Anda.",
+        f"""{flash(error)}
+<form method="post" action="/login" class="auth-rise" style="--i:4">
+<label for="f-email">Email</label><input id="f-email" name="email" type="email" required maxlength="150" autocomplete="email" placeholder="nama@toko.id" value="{esc(email)}">
+<label for="f-password">Password</label>{_pw_field("f-password", "current-password")}
+<button type="submit" class="auth-submit"><span>Masuk</span>{_ICON_ARROW}</button></form>{reg}""",
+        "Masuk ke dashboard QRISTrack untuk mengelola "
+        "tagihan, QRIS, dan perangkat listener Anda.")
 
 
 def register_page(error: str = "", name: str = "", email: str = "",
                   allow_register: bool = True) -> str:
-    return layout("Daftar", None, f"""
-<div class="card" style="max-width:420px;margin:40px auto">
-<h2>Daftar Merchant</h2>{flash(error)}
-<form method="post" action="/register">
-<label for="f-name">Nama toko</label><input id="f-name" name="name" required maxlength="100" autocomplete="organization" value="{esc(name)}">
-<label for="f-email-2">Email</label><input id="f-email-2" name="email" type="email" required maxlength="150" autocomplete="email" value="{esc(email)}">
-<label for="f-password-2">Password (min. 8 karakter)</label><input id="f-password-2" name="password" type="password" required minlength="8" maxlength="256" autocomplete="new-password">
-<button type="submit">Daftar</button></form>
-<p>Sudah punya akun? <a href="/login">Masuk</a></p></div>""",
-        allow_register=allow_register,
-        description="Daftar akun merchant QRISTrack — deteksi pembayaran "
-                    "QRIS otomatis tanpa biaya per transaksi.")
+    return _auth_page(
+        "Daftar", "Buat akun merchant",
+        "Mulai terima pembayaran QRIS yang terverifikasi otomatis dari HP toko Anda.",
+        f"""{flash(error)}
+<form method="post" action="/register" class="auth-rise" style="--i:4">
+<label for="f-name">Nama toko</label><input id="f-name" name="name" required maxlength="100" autocomplete="organization" placeholder="Toko Anda" value="{esc(name)}">
+<label for="f-email-2">Email</label><input id="f-email-2" name="email" type="email" required maxlength="150" autocomplete="email" placeholder="nama@toko.id" value="{esc(email)}">
+<label for="f-password-2">Password</label>{_pw_field("f-password-2", "new-password", ' minlength="8" maxlength="256" aria-describedby="pw-hint"')}
+<p class="hint" id="pw-hint">Minimal 8 karakter.</p>
+<button type="submit" class="auth-submit"><span>Daftar</span>{_ICON_ARROW}</button></form>
+<p class="auth-alt auth-rise" style="--i:6">Sudah punya akun? <a href="/login">Masuk</a></p>""",
+        "Daftar akun merchant QRISTrack: deteksi pembayaran "
+        "QRIS otomatis tanpa biaya per transaksi.")
 
 
 def forbidden_page(session) -> str:
