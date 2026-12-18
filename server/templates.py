@@ -778,10 +778,11 @@ def _revenue_chart(daily: list, w: int = 720) -> str:
                    for d in daily)
     return (f"<svg class='chart-svg' viewBox='0 0 {w} {h}' role='img' "
             f"aria-label='{esc(label)}'>{svg}</svg>"
-            f"<table class='sr-only'><caption>Pendapatan harian {len(daily)} hari "
+            # tabel mengabaikan width:1px, jadi sr-only dipasang di div pembungkus.
+            f"<div class='sr-only'><table><caption>Pendapatan harian {len(daily)} hari "
             f"terakhir</caption><tr><th scope=\"col\">Tanggal</th>"
             f"<th scope=\"col\">Pendapatan</th><th scope=\"col\">Transaksi</th>"
-            f"</tr>{rows}</table>")
+            f"</tr>{rows}</table></div>")
 
 
 def _tick_bar(ratio: float, ticks: int = 60) -> str:
