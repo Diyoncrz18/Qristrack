@@ -66,7 +66,6 @@ a:hover{text-decoration-color:var(--ink)}
 .pair-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .pair-actions button{margin:0}
 .pair-wait{margin-top:12px;font-weight:600}
-.pair-steps{color:var(--ink-2);font-size:13px;margin:0}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
   border-top-color:var(--ink);border-radius:50%;vertical-align:-2px;
   animation:spin .8s linear infinite}
@@ -389,6 +388,9 @@ textarea.mono{line-height:1.5;resize:vertical}
 .dev-steps{margin:0}
 .dev-steps li{margin:6px 0}
 @media (min-width:721px){.dev-card td.last{white-space:nowrap}}
+.pair-host code{display:inline-block;max-width:100%;overflow-wrap:anywhere;vertical-align:top}
+.pair-steps{margin:4px 0 12px;padding-left:20px;font-size:13px;color:var(--ink-2)}
+.pair-steps li{margin:2px 0}
 /* Lebar sempit: tiap HP jadi dua baris, status dan tombol cabut di bawah. */
 @media (max-width:720px){
   .dev-card table{min-width:0}
@@ -405,6 +407,7 @@ textarea.mono{line-height:1.5;resize:vertical}
   .pair-info p{margin-left:auto;margin-right:auto}
   .pair-actions{justify-content:center}
   .pair-bar{margin:0 auto}
+  .pair-steps{display:inline-block;text-align:left}
 }
 @media (max-width:560px){
   .dev-card .card-h{flex-wrap:wrap}
@@ -2010,11 +2013,11 @@ heartbeat ke server tiap ±3 menit.</p>
             "</div>"
             "<p class='muted'>Pindai QR ini dari aplikasi <b>QRISTrack</b> di HP toko, "
             "atau ketik kode sekali pakai ini secara manual.</p>"
-            + (f"<p class='muted'>Alamat server terisi otomatis: <code>{esc(api_host)}</code></p>"
+            + (f"<p class='muted pair-host'>Alamat server terisi otomatis: <code>{esc(api_host)}</code></p>"
                if api_host else "")
-            + "<p class='pair-steps'>1. Pindai QR atau ketik kode &nbsp;·&nbsp; "
-            "2. Izinkan akses notifikasi &nbsp;·&nbsp; "
-            "3. HP muncul <b>Online</b> di daftar bawah</p>"
+            + "<ol class='pair-steps'><li>Pindai QR atau ketik kode di aplikasi</li>"
+            "<li>Izinkan akses notifikasi</li>"
+            "<li>Tunggu HP muncul <b>Online</b> di daftar</li></ol>"
             "<div class='pair-wait' id='pair-wait' role='status'>"
             "<span class='spin' aria-hidden='true'></span> Menunggu HP terhubung…</div>"
             "</div></div>"
@@ -2023,7 +2026,7 @@ heartbeat ke server tiap ±3 menit.</p>
             "<button class='ghost' type='submit'>Buat kode baru</button></form></div>"
             "</section>"
             "<script src=\"/static/qrcode.js\"></script>"
-            f"<script>var pqr=qrcode(0,'M');pqr.addData({js_str(link)});pqr.make();"
+            f"<script>history.replaceState(null,'','/devices');var pqr=qrcode(0,'M');pqr.addData({js_str(link)});pqr.make();"
             "document.getElementById('pairqr').innerHTML="
             "pqr.createSvgTag({cellSize:4,margin:8,scalable:true});"
             f"var sisa={pair_ttl};var el=document.getElementById('pair-count');"

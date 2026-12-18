@@ -1581,6 +1581,14 @@ try:
     check("perangkat: satu tombol buat kode saat kode tampil",
           _hd2.count("/devices/pair-code") == 1)
     check("perangkat: kode pairing tanpa tanda pisah panjang", "\u2014" not in _hd2)
+    check("perangkat: langkah pairing berupa daftar bernomor",
+          "<ol class='pair-steps'>" in _hd2 and "&nbsp;·&nbsp;" not in _hd2)
+    check("perangkat: alamat server di baris sendiri",
+          "<p class='muted pair-host'>" in _hd2 and "<code>http://x</code>" in _hd2)
+    check("perangkat: URL POST pairing dibersihkan",
+          "history.replaceState(null,'','/devices')" in _tpl_tgl.devices_page(
+              _sess_dev, _rows_dev, pair_code="ABCD1234",
+              pair_link="qrislistener://pair?code=ABCD1234&api=http%3A%2F%2Fx"))
 
     # HP yang dicabut turun ke bawah daftar; form cabut dan CSRF tetap jalan.
     _dev_kasir = testdb.query("SELECT id FROM devices WHERE name=?", ("HP Kasir",))[0]["id"]
