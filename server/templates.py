@@ -60,16 +60,13 @@ a{color:var(--ink);text-decoration-color:var(--ink-2);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.pair-panel{border:1px solid var(--line);border-radius:var(--radius);padding:18px;
-  background:var(--surface-2);margin:12px 0;text-align:center}
-.pair-head{font-size:16px}
-.pair-count{font-variant-numeric:tabular-nums;color:var(--ink-2);font-weight:600}
+.pair-count{font-variant-numeric:tabular-nums;font-weight:600}
 .pair-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:34px;font-weight:700;letter-spacing:6px;margin:10px 0;color:var(--ink)}
-.pair-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
-.pair-panel .qr{margin:10px 0}
+  font-size:34px;font-weight:700;letter-spacing:6px;line-height:1.2;margin:0 0 12px;color:var(--ink)}
+.pair-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.pair-actions button{margin:0}
 .pair-wait{margin-top:12px;font-weight:600}
-.pair-steps{color:var(--ink-2);font-size:14px;margin-top:8px}
+.pair-steps{color:var(--ink-2);font-size:13px;margin:0}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
   border-top-color:var(--ink);border-radius:50%;vertical-align:-2px;
   animation:spin .8s linear infinite}
@@ -372,6 +369,46 @@ textarea.mono{line-height:1.5;resize:vertical}
   .field-row{grid-template-columns:1fr}
 }
 
+/* --- halaman Perangkat --- */
+.pair-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 32px;align-items:center}
+.pair-grid .qr{line-height:0}
+.pair-info p{margin:0 0 8px;max-width:60ch}
+.pair-ttl{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+.card-f.pair-f{gap:8px;margin-top:20px}
+.pair-f form{margin:0;flex:none}
+.card-f.pair-f .btn,.pair-f button{width:auto;margin:0}
+.dev-card strong{font-weight:500;overflow-wrap:anywhere;display:-webkit-box;
+  -webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.dev-card tr.revoked td{color:var(--ink-2)}
+.dev-card td.act{text-align:right}
+.dev-card td form{display:inline;margin:0}
+.dev-card td button.ghost{color:var(--bad-ink)}
+.dev-steps{margin:0}
+.dev-steps li{margin:6px 0}
+@media (min-width:721px){.dev-card td.last{white-space:nowrap}}
+/* Lebar sempit: tiap HP jadi dua baris, status dan tombol cabut di bawah. */
+@media (max-width:720px){
+  .dev-card table{min-width:0}
+  .dev-card table,.dev-card tbody{display:block}
+  .dev-card tr:first-child{display:none}
+  .dev-card tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    gap:2px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .dev-card tr:last-child{border-bottom:0}
+  .dev-card td{display:block;padding:0;border:0}
+  .dev-card td.last{text-align:right;white-space:nowrap}
+  .dev-card td:nth-child(3),.dev-card td.act{margin-top:8px}
+  .pair-grid{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .pair-info{width:100%}
+  .pair-info p{margin-left:auto;margin-right:auto}
+  .pair-actions{justify-content:center}
+  .pair-bar{margin:0 auto}
+}
+@media (max-width:560px){
+  .dev-card .card-h{flex-wrap:wrap}
+  .pair-f>a,.pair-f>form{flex:1}
+  .card-f.pair-f .btn,.pair-f button{width:100%}
+}
+
 /* --- keadaan kosong --- */
 .empty{text-align:center;padding:28px 16px 8px}
 .empty .e-ico{display:inline-flex;align-items:center;justify-content:center;
@@ -563,7 +600,7 @@ main .card:not(.qs-body),main .hero,main .qs-step{animation:rise .3s var(--ease)
 html.norise main .card,html.norise main .hero,html.norise main .qs-step{animation:none}
 @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
 .pair-bar{height:6px;border-radius:999px;background:var(--surface);border:1px solid var(--line);
-  overflow:hidden;margin:10px auto 0;max-width:420px}
+  overflow:hidden;max-width:420px}
 .pair-bar i{display:block;height:100%;width:100%;background:var(--ink);
   transition:width 1s linear}
 @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
@@ -1885,27 +1922,55 @@ _QR_SCAN_SCRIPT = """
 </script>"""
 
 
+def _device_row(session, d) -> str:
+    name = esc(d["name"] or "Tanpa nama")
+    version = f"Versi {esc(d['app_version'])}" if d["app_version"] else "Versi belum diketahui"
+    if d["last_seen_at"]:
+        last = f"{_ts_short(d['last_seen_at'])}<span class='sub'>{ago(d['last_seen_at'])}</span>"
+    else:
+        last = "<span class='muted'>Belum pernah terhubung</span>"
+    action = ""
+    if not d["revoked"]:
+        action = (f"<form method='post' action='/devices/{d['id']}/revoke' "
+                  "onsubmit=\"return confirm('Cabut HP ini? HP tersebut tidak akan bisa "
+                  "mengirim notifikasi pembayaran lagi.')\">"
+                  f"{csrf_input(session)}<button class='ghost' type='submit' "
+                  f"aria-label='Cabut {name}'>Cabut</button></form>")
+    cls = " class='revoked'" if d["revoked"] else ""
+    return (f"<tr{cls}><td><strong title='{name}'>{name}</strong>"
+            f"<span class='sub'>{version}</span></td><td class='last'>{last}</td>"
+            f"<td>{device_badge(d)}</td><td class='act'>{action}</td></tr>")
+
+
 def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
                  pair_link: str = "", pair_ttl: int = 900) -> str:
-    rows = ""
-    for d in devices:
-        action = ""
-        if not d["revoked"]:
-            action = (f"<form method='post' action='/devices/{d['id']}/revoke' style='display:inline' "
-                      f"onsubmit=\"return confirm('Cabut HP ini? HP tersebut tidak akan bisa "
-                      f"mengirim notifikasi pembayaran lagi.')\">"
-                      f"{csrf_input(session)}<button class='danger' type='submit'>Cabut</button></form>")
-        rel = ago(d["last_seen_at"])
-        last = ts(d["last_seen_at"]) + (f" <span class='muted'>({rel})</span>" if rel else "")
-        rows += (f"<tr><td>{esc(d['name'])}</td><td>{esc(d['app_version'])}</td>"
-                 f"<td>{device_badge(d)}</td><td>{last}</td><td>{action}</td></tr>")
-    table_html = (f"<table><tr><th scope=\"col\">Nama</th>"
-                  f"<th scope=\"col\">Versi aplikasi</th><th scope=\"col\">Status</th>"
-                  f"<th scope=\"col\">Terakhir aktif</th><th scope=\"col\"></th></tr>{rows}</table>"
-                  if rows else _empty_state(
-                      _ICON_PHONE, "Belum ada HP terhubung",
-                      "Ikuti langkah di atas untuk menghubungkan HP pertama — "
-                      "HP inilah yang membaca notifikasi pembayaran di toko Anda."))
+    active = [d for d in devices if not d["revoked"]]
+    online = sum(device_state(d) == "online" for d in active)
+    head_badge = f"<span class='badge'>{online} dari {len(active)} online</span>" if active else ""
+    head_action = "" if pair_code else (
+        f'<form method="post" action="/devices/pair-code" class="card-h-actions">'
+        f"{csrf_input(session)}<button class='btn sm' type='submit'>+ Hubungkan HP</button></form>")
+    if devices:
+        body = ("<table><tr><th scope=\"col\">Perangkat</th><th scope=\"col\">Terakhir aktif</th>"
+                "<th scope=\"col\">Status</th><th scope=\"col\"><span class='sr-only'>Aksi</span></th></tr>"
+                + "".join(_device_row(session, d) for d in devices) + "</table>")
+    else:
+        body = _empty_state(
+            _ICON_PHONE, "Belum ada HP terhubung",
+            "Pindai kode di atas dari aplikasi QRISTrack, lalu HP akan muncul di sini."
+            if pair_code else
+            "Klik <b>Hubungkan HP</b>, lalu ikuti langkah di bawah. HP inilah yang "
+            "membaca notifikasi pembayaran di toko Anda.")
+    steps = "" if pair_code else f"""
+<section class="card"><div class="card-h"><h3>{_ICON_LIST}Cara menghubungkan HP</h3></div>
+<p class="muted card-sub">Cukup sekali untuk tiap HP. Setelah terhubung, aplikasi mengirim
+heartbeat ke server tiap ±3 menit.</p>
+<ol class="dev-steps">
+<li><b>Pasang aplikasi QRISTrack</b> di HP toko, yaitu HP yang menerima notifikasi pembayaran.</li>
+<li><b>Klik Hubungkan HP</b>, lalu pindai QR yang muncul dari aplikasi.</li>
+<li><b>Izinkan akses notifikasi</b> saat diminta. Tanpa izin ini pembayaran tidak terbaca.</li>
+<li><b>Tunggu status Online</b> di daftar. Setelah itu pembayaran terdeteksi otomatis.</li>
+</ol></section>"""
     code_html = ""
     if pair_code:
         link = pair_link or f"qrislistener://pair?code={pair_code}"
@@ -1915,31 +1980,32 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
             api_host = urllib.parse.unquote(m_api.group(1))
         known_ids = json.dumps([d["id"] for d in devices])
         code_html = (
-            "<div class='pair-panel'>"
-            "<div class='pair-head'><b>Kode pairing</b> "
-            "<span class='muted'>(sekali pakai)</span> "
-            "<span class='pair-count' id='pair-count' "
-            f"aria-label='Sisa waktu kode'>{pair_ttl // 60}:{pair_ttl % 60:02d}</span></div>"
+            "<section class='card pair-card'><div class='card-h'>"
+            f"<h3>{_ICON_QR}Kode pairing</h3>"
+            "<span class='pair-ttl'><span id='pair-ttl-l'>Sisa waktu</span>"
+            "<span class='badge pair-count' id='pair-count'>"
+            f"{pair_ttl // 60}:{pair_ttl % 60:02d}</span></span></div>"
+            "<div class='pair-grid'><div class='qr' id='pairqr'></div><div class='pair-info'>"
             f"<div class='pair-code' id='pair-code'>{esc(pair_code)}</div>"
+            "<div class='pair-bar' aria-hidden='true'><i id='pair-bar'></i></div>"
             "<div class='pair-actions'>"
             f"<button type='button' class='ghost' onclick=\"qrisCopy({js_str(pair_code)},this)\">Salin kode</button>"
             f"<button type='button' class='ghost' onclick=\"qrisCopy({js_str(link)},this)\">Salin tautan pairing</button>"
             "</div>"
-            "<div class='pair-bar' aria-hidden='true'><i id='pair-bar'></i></div>"
-            "<div class='qr' id='pairqr'></div>"
-            "<p class='muted'>Pindai QR ini dari aplikasi <b>QRISTrack</b> "
-            "di HP toko, atau masukkan kode di atas secara manual."
-            + (f"<br>Alamat server terisi otomatis: <code>{esc(api_host)}</code>"
+            "<p class='muted'>Pindai QR ini dari aplikasi <b>QRISTrack</b> di HP toko, "
+            "atau ketik kode sekali pakai ini secara manual.</p>"
+            + (f"<p class='muted'>Alamat server terisi otomatis: <code>{esc(api_host)}</code></p>"
                if api_host else "")
-            + "</p>"
+            + "<p class='pair-steps'>1. Pindai QR atau ketik kode &nbsp;·&nbsp; "
+            "2. Izinkan akses notifikasi &nbsp;·&nbsp; "
+            "3. HP muncul <b>Online</b> di daftar bawah</p>"
             "<div class='pair-wait' id='pair-wait' role='status'>"
             "<span class='spin' aria-hidden='true'></span> Menunggu HP terhubung…</div>"
-            "<p class='pair-steps'>1. Pindai QR / masukkan kode &nbsp;·&nbsp; "
-            "2. Izinkan baca notifikasi &nbsp;·&nbsp; "
-            "3. HP muncul <b>Online</b> di tabel bawah</p>"
+            "</div></div>"
+            "<div class='card-f form-actions pair-f'><a class='btn ghost' href='/devices'>Tutup</a>"
             f"<form method='post' action='/devices/pair-code'>{csrf_input(session)}"
-            "<button class='ghost' type='submit'>Buat kode baru</button></form>"
-            "</div>"
+            "<button class='ghost' type='submit'>Buat kode baru</button></form></div>"
+            "</section>"
             "<script src=\"/static/qrcode.js\"></script>"
             f"<script>var pqr=qrcode(0,'M');pqr.addData({js_str(link)});pqr.make();"
             "document.getElementById('pairqr').innerHTML="
@@ -1947,9 +2013,10 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
             f"var sisa={pair_ttl};var el=document.getElementById('pair-count');"
             "var bar=document.getElementById('pair-bar');"
             "var timer=setInterval(function(){sisa--;if(sisa<0){clearInterval(timer);"
-            "el.textContent='Kedaluwarsa';if(bar)bar.style.width='0%';"
+            "el.textContent='Kedaluwarsa';el.classList.add('expired');if(bar)bar.style.width='0%';"
+            "document.getElementById('pair-ttl-l').hidden=true;"
             "document.getElementById('pair-wait').textContent="
-            "'Kode kedaluwarsa — klik \"Buat kode baru\".';return}"
+            "'Kode kedaluwarsa. Klik \"Buat kode baru\".';return}"
             "var m=Math.floor(sisa/60),s=sisa%60;"
             "el.textContent=m+':'+(s<10?'0':'')+s;"
             f"if(bar)bar.style.width=(sisa/{pair_ttl}*100)+'%' }},1000);"
@@ -1966,25 +2033,12 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
             "setTimeout(function(){location.replace('/devices')},1200);return}}})"
             ".catch(function(){})},3000);"
             "</script>")
-    return layout("Perangkat", session, f"""
-<div class="card"><h2>Perangkat Listener</h2>{flash(ok=ok)}{code_html}
-<p class="muted">HP listener adalah HP Android di toko yang membaca notifikasi
-"pembayaran diterima" dari aplikasi merchant dan melaporkannya ke server ini.
-Tanpa HP ini, pembayaran tidak bisa terdeteksi otomatis.</p>
-<ol>
-<li>Pasang aplikasi <b>QRISTrack</b> di HP toko (HP yang menerima notifikasi pembayaran).</li>
-<li>Klik tombol di bawah untuk membuat kode pairing, lalu pindai QR-nya dari aplikasi.</li>
-<li>Di HP, izinkan aplikasi membaca notifikasi saat diminta — ini syarat utamanya.</li>
-<li>HP akan muncul di tabel bawah dengan badge <b>Online</b>.</li>
-</ol>
-<form method="post" action="/devices/pair-code">{csrf_input(session)}
-<button type="submit">Buat kode pairing</button></form>
-<p class="muted">Badge <b>Online</b> berarti HP berkontak dengan server dalam
-7 menit terakhir (aplikasi mengirim heartbeat tiap ±3 menit).
-<b>Offline</b> berarti tidak ada kontak — HP mati, aplikasi berhenti, atau
-internet putus — dan pembayaran tidak akan terdeteksi sampai HP online lagi.
-Halaman ini memperbarui statusnya sendiri.</p>
-{table_html}</div>""") \
+    return layout("Perangkat", session, f"""{flash(ok=ok)}{code_html}
+<section class="card dev-card"><div class="card-h"><h3>{_ICON_PHONE}HP listener {head_badge}</h3>{head_action}</div>
+<p class="muted card-sub">HP Android di toko yang membaca notifikasi pembayaran dan melaporkannya
+ke server ini. <b>Online</b> berarti HP berkontak dalam 7 menit terakhir. Saat <b>Offline</b>,
+pembayaran tidak terdeteksi sampai HP online lagi. Status di halaman ini diperbarui sendiri.</p>
+{body}</section>{steps}""") \
         + ("" if pair_code else _device_poll_script(
             {d["id"]: device_state(d) for d in devices}))
 
