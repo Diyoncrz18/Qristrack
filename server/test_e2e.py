@@ -1549,6 +1549,31 @@ try:
     check("perangkat: HP dicabut tanpa tombol cabut", _hd1.count("/revoke'") == 3)
     check("perangkat: tombol cabut berlabel nama HP", "aria-label='Cabut HP 1'" in _hd1)
     check("perangkat: daftar tanpa tanda pisah panjang", "\u2014" not in _hd1)
+    check("perangkat: ringkasan sebagian online netral",
+          "<span class='badge'>1 dari 3 online</span>" in _hd1)
+    _hd_off = _isi(_tpl_tgl.devices_page(_sess_dev, [_dev(5, last_seen_at=None)]))
+    check("perangkat: ringkasan semua offline berwarna",
+          "<span class='badge offline'>0 dari 1 online</span>" in _hd_off)
+    _hd_on = _isi(_tpl_tgl.devices_page(_sess_dev, [_dev(6)]))
+    check("perangkat: ringkasan semua online berwarna",
+          "<span class='badge online'>1 dari 1 online</span>" in _hd_on)
+    check("perangkat: HP dicabut dalam lipatan terpisah",
+          "<details class='dev-revoked'>" in _hd1 and "HP dicabut (1)" in _hd1
+          and _hd1.index("HP 3") < _hd1.index("<details class='dev-revoked'>") < _hd1.index("HP 4"))
+    check("perangkat: lipatan dicabut punya baris judul",
+          _hd1.count('<th scope="col">Perangkat</th>') == 2)
+    check("perangkat: tanpa HP dicabut tanpa lipatan", "dev-revoked" not in _hd_on)
+    _hd_rev = _isi(_tpl_tgl.devices_page(_sess_dev, [_dev(7, revoked=1)]))
+    check("perangkat: hanya HP dicabut tetap ada empty state",
+          "Belum ada HP terhubung" in _hd_rev and "HP dicabut (1)" in _hd_rev
+          and "dari 0 online" not in _hd_rev)
+    check("perangkat: snapshot polling tetap memuat HP dicabut",
+          '"dev-4": "revoked"' in _tpl_tgl.devices_page(_sess_dev, _rows_dev))
+    check("perangkat: panduan tampil saat belum ada HP", "Cara menghubungkan HP" in _hd0)
+    check("perangkat: panduan disembunyikan saat ada HP aktif",
+          "Cara menghubungkan HP" not in _hd1)
+    check("perangkat: panduan tampil bila semua HP dicabut",
+          "Cara menghubungkan HP" in _hd_rev)
     _hd2 = _isi(_tpl_tgl.devices_page(
         _sess_dev, _rows_dev, pair_code="ABCD1234",
         pair_link="qrislistener://pair?code=ABCD1234&api=http%3A%2F%2Fx"))

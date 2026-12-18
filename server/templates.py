@@ -383,6 +383,9 @@ textarea.mono{line-height:1.5;resize:vertical}
 .dev-card td.act{text-align:right}
 .dev-card td form{display:inline;margin:0}
 .dev-card td button.ghost{color:var(--bad-ink)}
+.dev-revoked{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+.dev-revoked summary{cursor:pointer;padding:10px 0;font-size:13px;color:var(--ink-2)}
+.dev-revoked summary:hover{color:var(--ink)}
 .dev-steps{margin:0}
 .dev-steps li{margin:6px 0}
 @media (min-width:721px){.dev-card td.last{white-space:nowrap}}
@@ -1942,18 +1945,27 @@ def _device_row(session, d) -> str:
             f"<td>{device_badge(d)}</td><td class='act'>{action}</td></tr>")
 
 
+def _online_summary(online: int, active: int) -> str:
+    if not active:
+        return ""
+    kls = " online" if online == active else " offline" if online == 0 else ""
+    return f"<span class='badge{kls}'>{online} dari {active} online</span>"
+
+
 def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
                  pair_link: str = "", pair_ttl: int = 900) -> str:
     active = [d for d in devices if not d["revoked"]]
+    revoked = [d for d in devices if d["revoked"]]
     online = sum(device_state(d) == "online" for d in active)
-    head_badge = f"<span class='badge'>{online} dari {len(active)} online</span>" if active else ""
+    head_badge = _online_summary(online, len(active))
     head_action = "" if pair_code else (
         f'<form method="post" action="/devices/pair-code" class="card-h-actions">'
         f"{csrf_input(session)}<button class='btn sm' type='submit'>+ Hubungkan HP</button></form>")
-    if devices:
-        body = ("<table><tr><th scope=\"col\">Perangkat</th><th scope=\"col\">Terakhir aktif</th>"
-                "<th scope=\"col\">Status</th><th scope=\"col\"><span class='sr-only'>Aksi</span></th></tr>"
-                + "".join(_device_row(session, d) for d in devices) + "</table>")
+    th_row = ("<tr><th scope=\"col\">Perangkat</th><th scope=\"col\">Terakhir aktif</th>"
+              "<th scope=\"col\">Status</th><th scope=\"col\"><span class='sr-only'>Aksi</span></th></tr>")
+    if active:
+        body = ("<table>" + th_row
+                + "".join(_device_row(session, d) for d in active) + "</table>")
     else:
         body = _empty_state(
             _ICON_PHONE, "Belum ada HP terhubung",
@@ -1961,7 +1973,11 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
             if pair_code else
             "Klik <b>Hubungkan HP</b>, lalu ikuti langkah di bawah. HP inilah yang "
             "membaca notifikasi pembayaran di toko Anda.")
-    steps = "" if pair_code else f"""
+    if revoked:
+        body += (f"<details class='dev-revoked'><summary>HP dicabut ({len(revoked)})</summary>"
+                 "<table>" + th_row
+                 + "".join(_device_row(session, d) for d in revoked) + "</table></details>")
+    steps = "" if pair_code or active else f"""
 <section class="card"><div class="card-h"><h3>{_ICON_LIST}Cara menghubungkan HP</h3></div>
 <p class="muted card-sub">Cukup sekali untuk tiap HP. Setelah terhubung, aplikasi mengirim
 heartbeat ke server tiap ±3 menit.</p>
