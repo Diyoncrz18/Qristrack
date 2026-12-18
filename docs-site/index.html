@@ -22,9 +22,12 @@
 <h1>Verifikasi pembayaran QRIS langsung dari notifikasi HP</h1>
 <p class="lead">Selamat datang di dokumentasi QRISTrack, sistem open-source dan self-hosted yang menandai tagihan lunas secara otomatis begitu notifikasi pembayaran masuk ke HP merchant. Tanpa API bank, tanpa biaya payment gateway per transaksi.</p>
 
-<figure class="figure">
-<img src="assets/dasbor.jpg" width="1600" height="1000" alt="Dasbor merchant QRISTrack dalam tema gelap: sapaan, sorotan pendapatan 7 hari, grafik pendapatan 14 hari, ringkasan notifikasi 30 hari, dan kartu tagihan menunggu, HP listener, serta lunas hari ini." loading="eager">
-<figcaption>Dasbor merchant QRISTrack. Data pada gambar adalah data contoh.</figcaption>
+<figure class="figure duo">
+<div class="shots">
+<img class="shot-desktop" src="assets/dasbor.jpg" width="1600" height="1000" alt="Dasbor merchant QRISTrack di desktop dalam tema gelap: sidebar menu, sapaan, sorotan pendapatan 7 hari, grafik pendapatan 14 hari, ringkasan notifikasi 30 hari, dan kartu tagihan menunggu, HP listener, serta lunas hari ini." loading="eager">
+<img class="shot-hp" src="assets/dasbor-hp.jpg" width="520" height="1125" alt="Dasbor yang sama di layar HP: kartu sapaan, sorotan pendapatan 7 hari, grafik pendapatan 14 hari, dan bilah menu bawah berisi Dasbor, Tagihan, QRIS, Perangkat, dan Menu." loading="eager">
+</div>
+<figcaption>Dasbor merchant QRISTrack di desktop (kiri) dan HP (kanan). Tampilannya menyesuaikan lebar layar, jadi toko bisa memantau pembayaran dari HP. Data pada gambar adalah data contoh.</figcaption>
 </figure>
 
 <h2>Apa itu QRISTrack?</h2>
@@ -37,6 +40,7 @@
 </ul>
 
 <h2>Cara kerja</h2>
+<p>Satu pembayaran melewati empat tahap, dari tagihan dibuat sampai sistem Anda diberi tahu. Kuncinya ada pada nominal unik: karena setiap tagihan yang menunggu punya nominal berbeda, server bisa tahu tagihan mana yang dibayar hanya dari angka di notifikasi, tanpa perlu nama pembayar atau nomor referensi.</p>
 <ol class="steps">
 <li><strong>Tagihan dibuat</strong>Dari dashboard, POS, atau API, Anda membuat tagihan. Server menambahkan kode unik kecil ke nominal, misalnya Rp50.000 menjadi Rp50.001, lalu membuat QR dinamis dengan menyisipkan nominal itu ke payload QRIS statis Anda (EMVCo tag 54 dengan CRC16 dihitung ulang).</li>
 <li><strong>Pelanggan membayar</strong>Pelanggan memindai QR dengan e-wallet atau m-banking apa pun. Aplikasi merchant di HP toko memunculkan notifikasi pembayaran masuk.</li>
@@ -45,6 +49,7 @@
 </ol>
 
 <h2>Kenapa QRISTrack?</h2>
+<p>Usaha kecil biasanya memilih antara dua cara: memakai payment gateway yang memotong biaya setiap transaksi, atau mengecek mutasi secara manual setiap ada pelanggan yang membayar. QRISTrack mengambil jalan tengah: QRIS statis yang sudah Anda punya tetap dipakai, tetapi konfirmasinya berjalan otomatis.</p>
 <ul>
 <li><b>Tanpa potongan per transaksi.</b> Payment gateway umumnya memotong biaya untuk setiap pembayaran QRIS. QRISTrack memakai QRIS statis yang sudah Anda punya, jadi uang masuk utuh sesuai ketentuan penyedia QRIS Anda.</li>
 <li><b>Konfirmasi otomatis.</b> Tidak perlu lagi mengecek mutasi satu per satu atau meminta bukti transfer dari pelanggan.</li>
@@ -53,6 +58,7 @@
 </ul>
 
 <h2>Untuk siapa QRISTrack?</h2>
+<p>QRISTrack cocok bila Anda sudah menerima pembayaran QRIS dan ingin berhenti mengecek pembayaran satu per satu. Anda tidak perlu menjadi developer untuk memakai dashboard, tetapi seseorang perlu menyiapkan servernya sekali di awal.</p>
 <ul>
 <li>Pemilik usaha yang sudah punya QRIS statis dari aplikasi merchant (DANA Bisnis, GoPay Merchant, Shopee Partner, BCA, Livin', BRI, BSI, Grab, dan lainnya) dan ingin pembayaran terkonfirmasi otomatis.</li>
 <li>Developer toko online, POS, atau bot yang butuh verifikasi pembayaran QRIS lewat API dan webhook.</li>
@@ -60,6 +66,7 @@
 </ul>
 
 <h2>Bukan untuk siapa?</h2>
+<p>Cara kerja yang bergantung pada notifikasi HP membawa beberapa batasan. Sebaiknya pertimbangkan pilihan lain bila salah satu kondisi berikut berlaku untuk Anda.</p>
 <ul>
 <li>Bisnis yang butuh jaminan settlement atau rekonsiliasi resmi dari bank. QRISTrack hanya membaca notifikasi, bukan laporan mutasi bank.</li>
 <li>Usaha yang tidak bisa menyediakan HP Android yang terus menyala dan terhubung internet. Saat HP mati, pembayaran tidak terdeteksi sampai HP online lagi.</li>
@@ -67,6 +74,7 @@
 </ul>
 
 <h2>Isi repositori</h2>
+<p>Semua bagian QRISTrack ada dalam satu repositori GitHub. Untuk menjalankan sistem, Anda hanya butuh folder <code>server/</code> dan APK dari folder <code>android/</code>; folder lain dipakai saat mengintegrasikan QRISTrack dengan aplikasi Anda.</p>
 <table>
 <tr><th>Folder</th><th>Isi</th></tr>
 <tr><td><code>server/</code></td><td>Server Python (stdlib): dashboard merchant, API, webhook. SQLite bawaan, Postgres/Supabase opsional.</td></tr>

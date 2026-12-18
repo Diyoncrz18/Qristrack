@@ -30,6 +30,7 @@ python3 server/main.py</code></pre>
 <p>Saat start, server membuat 16 tabel di skema <code>DB_SCHEMA</code> (bawaan <code>qris</code>) dengan RLS aktif, dan mencabut hak <code>anon</code> serta <code>authenticated</code>.</p>
 
 <h2>Menyiapkan Supabase</h2>
+<p>Supabase menyediakan Postgres terkelola, tetapi QRISTrack tidak memakai Supabase API, Auth, atau Storage. Server tersambung langsung ke database lewat connection string, memakai role sendiri bernama <code>qris_app</code> dan skema terpisah bernama <code>qris</code>. Dengan begitu data QRISTrack tidak bercampur dengan tabel lain dan tidak terbuka lewat REST API Supabase.</p>
 <ol class="steps">
 <li><strong>Buat proyek</strong>Pilih region Southeast Asia (Singapore) agar dekat dengan server dan pengguna Anda.</li>
 <li><strong>Buat role dan skema</strong>Di SQL Editor, sebagai <code>postgres</code>, jalankan perintah di bawah. Ganti password dengan string acak.</li>
@@ -49,6 +50,7 @@ ALTER ROLE qris_app SET search_path = qris;</code></pre>
 <p>Setiap pemeriksaan dicetak <code>OK</code> atau <code>TEMUAN</code>: role bukan <code>qris_app</code> atau superuser, <code>anon</code>/<code>authenticated</code> punya akses ke skema, tabel tanpa RLS, tabel aplikasi di <code>public</code>, atau Data API menjawab 200 untuk <code>/rest/v1/invoices</code>. Kode keluar 0 bila semua aman, 1 bila ada temuan, 4 bila <code>DATABASE_URL</code> kosong. Perbaiki setiap temuan sebelum produksi.</p>
 
 <h2>Migrasi dari SQLite</h2>
+<p>Bila server sudah berjalan dengan SQLite, seluruh datanya bisa dipindahkan ke Postgres dengan satu skrip: akun merchant, QRIS, tagihan, HP listener, webhook, dan riwayatnya. HP tidak perlu pairing ulang karena secret perangkat ikut dipindahkan. Siapkan waktu jeda singkat, karena server harus dihentikan selama migrasi.</p>
 <ol class="steps">
 <li><strong>Hentikan server</strong>HP menahan notifikasi di antreannya selama server mati.</li>
 <li><strong>Cadangkan app.db</strong>Salin, misalnya ke <code>backups/pra-supabase-&lt;tanggal&gt;.db</code>.</li>
@@ -57,6 +59,7 @@ ALTER ROLE qris_app SET search_path = qris;</code></pre>
 <li><strong>Tes Rp100</strong>Buat tagihan kecil lalu bayar. Status lunas seharusnya tampil di halaman paling lama 3 detik.</li>
 </ol>
 <pre data-lang="bash"><code>python3 -I migrate_sqlite_to_pg.py --sqlite /jalur/ke/app.db --yes</code></pre>
+<p>Skrip menyalin semua tabel dalam satu transaksi, lalu membandingkan jumlah baris di kedua database. Bila ada yang gagal, tidak ada data setengah jadi yang tertinggal di Postgres. Kode keluarnya memberi tahu hasilnya:</p>
 <table>
 <tr><th>Kode keluar</th><th>Arti</th></tr>
 <tr><td><code>0</code></td><td>Berhasil dan jumlah baris terverifikasi.</td></tr>
@@ -83,6 +86,7 @@ if (Test-Path -LiteralPath $f) { $env:DATABASE_URL = (Get-Content -Raw -LiteralP
 <p>Backup harian bawaan Supabase bergantung pada paket Anda, jadi jangan mengandalkannya saja.</p>
 
 <h2>Catatan produksi</h2>
+<p>Beberapa hal kecil yang mudah terlewat saat mode Postgres dipakai untuk pembayaran sungguhan:</p>
 <ul>
 <li>Set <code>OPERATOR_EMAIL</code>. Tanpanya, operator adalah merchant terlama.</li>
 <li>Paket gratis Supabase dapat menjeda proyek yang tidak aktif. Periksa kebijakan terbarunya sebelum dipakai untuk pembayaran sungguhan.</li>

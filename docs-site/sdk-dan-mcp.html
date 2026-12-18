@@ -51,6 +51,7 @@ for await (const event of qris.events({ types: ['payment.paid'] })) {
 <p>Error API dilempar sebagai <code>QrisListenerError</code> dengan properti <code>status</code> dan <code>code</code>. Contoh verifikasi webhook dengan Express ada di <a href="webhook.html#nodejs">Webhook dan Events</a>.</p>
 
 <h2>WooCommerce</h2>
+<p>Untuk toko WordPress, plugin WooCommerce menambahkan QRISTrack sebagai metode pembayaran di halaman checkout tanpa perlu menulis kode. Siapkan dulu API key dan secret webhook dari menu <b>Pengaturan</b> di dashboard QRISTrack.</p>
 <ol class="steps">
 <li><strong>Pasang plugin</strong>Salin <code>sdk/wordpress/qris-listener-woocommerce.php</code> ke folder <code>wp-content/plugins/</code>, lalu aktifkan <b>QRISTrack for WooCommerce</b> di menu Plugin.</li>
 <li><strong>Isi pengaturan</strong>Di WooCommerce, buka Pengaturan, Pembayaran, QRISTrack. Isi URL server QRISTrack, API key, dan secret webhook.</li>

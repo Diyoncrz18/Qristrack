@@ -32,8 +32,10 @@ webhook-signature: v1,&lt;base64&gt;</code></pre>
     "invoice": { "id": "…", "payable": 50001, "status": "paid", "…": "…" }
   }
 }</code></pre>
+<p><code>id</code> unik untuk setiap event, jadi simpan dan pakai untuk mengabaikan event yang sama bila terkirim lebih dari sekali. <code>type</code> menyebut jenis kejadiannya, <code>livemode</code> bernilai <code>false</code> untuk pembayaran mode uji, dan <code>data.invoice</code> berisi objek tagihan. Perhatikan bahwa objek ini memakai nama field camelCase (<code>uniqueCode</code>, <code>referenceId</code>, <code>paidAt</code>) dan waktu dalam milidetik epoch, sama seperti API v1. Bentuknya berbeda dengan REST API v2 yang memakai snake_case.</p>
 
 <h2>Daftar event</h2>
+<p>Ada enam jenis event, dikelompokkan menjadi event pembayaran dan event perangkat. Setiap endpoint bisa diatur untuk hanya menerima event tertentu. Untuk toko online, <code>payment.paid</code> biasanya sudah cukup; event perangkat berguna untuk sistem pemantauan.</p>
 <table>
 <tr><th>Event</th><th>Dikirim saat</th></tr>
 <tr><td><code>payment.paid</code></td><td>Notifikasi pembayaran cocok dengan tagihan dan tagihan menjadi lunas.</td></tr>
@@ -55,6 +57,7 @@ signature = "v1," + base64(HMAC-SHA256(key, webhook-id + "." + webhook-timestamp
 <p>Header <code>webhook-signature</code> bisa memuat beberapa tanda tangan dipisah spasi (misalnya selama masa rotasi). Terima request bila salah satunya cocok, bandingkan dengan fungsi waktu-konstan, dan tolak timestamp yang selisihnya lebih dari 5 menit.</p>
 
 <h3>Python</h3>
+<p>Fungsi berikut hanya memakai pustaka standar Python. Berikan body request <b>mentah</b> (bytes) sebelum di-parse sebagai JSON, karena perubahan sekecil apa pun, termasuk spasi, membuat tanda tangan tidak cocok. Fungsi mengembalikan event yang sudah di-parse, atau melempar <code>ValueError</code> bila request harus ditolak.</p>
 <pre data-lang="python"><code>import base64, hashlib, hmac, json, time
 
 def verifikasi_webhook(secret: str, headers: dict, body: bytes) -&gt; dict:

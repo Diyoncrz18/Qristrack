@@ -61,6 +61,7 @@
 <p>Parser bawaan mengenali notifikasi dari GoPay Merchant, Shopee Partner, DANA Bisnis, BCA, Livin', BRI, BSI, Grab, dan lainnya. Untuk DANA Bisnis, notifikasi "Pembayaran Masuk" dibaca dengan parser ketat: hanya teks yang memuat kata uang masuk yang dihitung, supaya promo atau pengingat tidak dianggap pembayaran.</p>
 <h3>Menambah aplikasi lain</h3>
 <p>Daftarkan package e-wallet lain di <b>Pengaturan</b>. HP listener langsung ikut memantaunya lewat konfigurasi dari server, tanpa memperbarui APK.</p>
+<p>Nama package adalah ID aplikasi Android, misalnya <code>id.dana</code> untuk DANA. Anda bisa melihatnya di alamat halaman aplikasi itu di Play Store, pada bagian <code>id=</code>. Setelah ditambahkan, cek menu <b>Notifikasi</b> setelah satu pembayaran uji: bila nominalnya belum terbaca, sesuaikan polanya di menu <b>Parser</b>.</p>
 <h3>Bila format notifikasi berubah</h3>
 <p>Menu <b>Parser</b> berisi template pola per aplikasi. Bila nominal tidak lagi terbaca setelah aplikasi merchant diperbarui, perbaiki polanya di sana. Tersedia alat uji: tempel teks notifikasi asli dan lihat nominal yang terbaca sebelum menyimpan.</p>
 
