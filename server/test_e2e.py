@@ -1436,6 +1436,75 @@ try:
     else:
         print("LEWATI blok SQLite sementara (migrasi, retensi, backup) (mode postgres)")
 
+    # --- Daftar tagihan: filter status dan paginasi ---
+    _mid_hal = testdb.query("SELECT merchant_id FROM invoices WHERE id=?",
+                            (invoice["id"],))[0]["merchant_id"]
+    _now_hal = int(time.time() * 1000)
+    for _i in range(30):
+        testdb.execute(
+            "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable,"
+            " description, status, created_at, expires_at, livemode)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (f"inv-hal-{_i:02d}", _mid_hal, 990000, _i + 1, 990001 + _i,
+             f"Halaman uji {_i}", "cancelled",
+             _now_hal - (_i + 1) * 60000, _now_hal - (_i + 1) * 60000, 1))
+    _u = "/invoices?format=json"
+    _s, _b = req("GET", _u)
+    d1 = json.loads(_b)
+    _s, _b = req("GET", _u + "&page=2")
+    d2 = json.loads(_b)
+    _s, _b = req("GET", _u + "&status=cancelled")
+    dc = json.loads(_b)
+    _s, _b = req("GET", _u + "&status=bukan")
+    dx = json.loads(_b)
+    st_big, _b = req("GET", _u + "&page=99999999999999999999")
+    dbig = json.loads(_b)
+    st_abc, _b = req("GET", _u + "&page=abc")
+    dabc = json.loads(_b)
+    check("tagihan: halaman 1 berisi 25", len(d1["invoices"]) == 25 and d1["has_next"] is True)
+    check("tagihan: halaman 2 tidak tumpang tindih",
+          d2["invoices"] and not {x["id"] for x in d1["invoices"]} & {x["id"] for x in d2["invoices"]})
+    check("tagihan: filter status cancelled",
+          len(dc["invoices"]) == 25 and all(x["status"] == "cancelled" for x in dc["invoices"]))
+    check("tagihan: status tak dikenal = semua",
+          len(dx["invoices"]) == 25 and [x["id"] for x in dx["invoices"]] == [x["id"] for x in d1["invoices"]])
+    check("tagihan: page raksasa tidak 500", st_big == 200 and len(dbig["invoices"]) == 25)
+    check("tagihan: page bukan angka = halaman 1",
+          st_abc == 200 and [x["id"] for x in dabc["invoices"]] == [x["id"] for x in d1["invoices"]])
+
+    testdb.execute("UPDATE invoices SET livemode=0 WHERE id='inv-hal-00'")
+    testdb.execute("UPDATE invoices SET description='<b>tebal</b>' WHERE id='inv-hal-01'")
+    testdb.execute(
+        "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable,"
+        " description, status, created_at, expires_at, paid_at, livemode)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        ("inv-hal-lunas", _mid_hal, 990000, 999, 990999, "Halaman uji lunas",
+         "paid", _now_hal, _now_hal + 60000, None, 1))
+    _, h_all = req("GET", "/invoices")
+    _, h_c1 = req("GET", "/invoices?status=cancelled")
+    _, h_paid = req("GET", "/invoices?status=paid")
+    check("tagihan: tab Semua aktif", 'href=\'/invoices\' aria-current="page"' in h_all)
+    check("tagihan: tombol unduh CSV", "/invoices/export.csv" in h_all)
+    check("tagihan: tautan halaman berikut membawa filter", "/invoices?status=cancelled&amp;page=2" in h_c1)
+    check("tagihan: penanda mode uji", ">Uji</span>" in h_c1)
+    check("tagihan: deskripsi di-escape", "&lt;b&gt;tebal" in h_c1 and "<b>tebal" not in h_c1)
+    check("tagihan: lunas tanpa paid_at", "Halaman uji lunas" in h_paid and "Dibayar -" not in h_paid)
+    check("tagihan: polling membawa filter", "format=json&status=cancelled" in h_c1)
+    _, h_c2 = req("GET", "/invoices?status=cancelled&page=2")
+    check("tagihan: halaman 2 kembali ke halaman 1 terfilter",
+          "href='/invoices?status=cancelled'>Sebelumnya" in h_c2)
+    check("tagihan: polling halaman 2 membawa halaman", "format=json&status=cancelled&page=2" in h_c2)
+    # Di tab terfilter, tagihan yang berubah status keluar dari daftar polling.
+    check("tagihan: polling muat ulang bila tagihan keluar dari daftar", "var miss=true" in h_c1)
+    check("tagihan: tab Semua tidak aktif saat terfilter", 'href=\'/invoices\' aria-current' not in h_c1)
+    check("tagihan: polling tab Semua tidak memuat ulang karena tagihan hilang", "var miss=false" in h_all)
+    check("tagihan: polling mengabaikan respons tanpa daftar", "miss&&d.invoices&&" in h_c1)
+    _st99, h_99 = req("GET", "/invoices?status=cancelled&page=99")
+    check("tagihan: halaman lewat akhir menampilkan kosong",
+          _st99 == 200 and "Halaman ini kosong" in h_99 and "href='/invoices?status=cancelled'" in h_99)
+    # Penanda menu aktif hanya untuk navigasi aplikasi, bukan tab di dalam <main>.
+    check("tagihan: penanda menu melewati tab konten", "a.closest('main')" in h_c1)
+
     print(f"\nSemua {len(PASS)} pemeriksaan lolos.")
 finally:
     proc.terminate()

@@ -300,6 +300,18 @@ details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;f
   min-height:36px;padding:0;background:none;border:none;color:inherit;
   font-size:20px;line-height:1;border-radius:var(--radius-s)}
 .qs-close:hover{background:rgba(127,127,127,.18)}
+/* --- daftar tagihan --- */
+.inv-card .num{text-align:right;font-variant-numeric:tabular-nums}
+.card-h-actions{display:flex;gap:8px}
+.filter .count{font-size:12px;color:var(--ink-2);margin-left:4px}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.inv-card td a{overflow-wrap:anywhere}
+@media (max-width:720px){.inv-card table{min-width:0}}
+@media (min-width:721px){.inv-card td.num .sub{white-space:nowrap}}
+@media (max-width:560px){
+  .inv-card .card-h{flex-wrap:wrap}
+  .card-h-actions{flex-basis:100%}
+}
 /* --- halaman QRIS --- */
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 td .mono{font-size:13px}
@@ -1056,7 +1068,10 @@ def layout(title: str, session, content: str, allow_register: bool = True,
                '<span class="sp"></span>' + _THEME_BUTTON)
         header_class = ""
     active_js = (
+        # Tab di dalam <main> (mis. filter tagihan) menandai dirinya dari server;
+        # path-nya sama untuk semua tab, jadi jangan ikut ditandai di sini.
         "<script>document.querySelectorAll('nav a').forEach(function(a){"
+        "if(a.closest('main'))return;"
         "if(location.pathname===a.getAttribute('href')||"
         "location.pathname.startsWith(a.getAttribute('href')+'/'))"
         "a.setAttribute('aria-current','page')});</script>"
@@ -1302,21 +1317,27 @@ _RELOAD_GUARD = (
 )
 
 
-def _poll_script(snapshot: dict, url: str) -> str:
+def _poll_script(snapshot: dict, url: str, reload_on_missing: bool = False) -> str:
     """Polling status invoice; muat ulang hanya bila status berubah dan
-    pengguna sedang tidak berinteraksi (tidak membajak fokus/scroll)."""
+    pengguna sedang tidak berinteraksi (tidak membajak fokus/scroll).
+
+    reload_on_missing: muat ulang juga bila tagihan di snapshot tidak lagi
+    ada di daftar respons (tab terfilter: tagihan yang berubah status keluar).
+    Respons tanpa daftar (mis. galat 500) diabaikan."""
     import json as _json
     snap = _json.dumps(snapshot).replace("</", "<\\/")
     return (
         "<script>(function(){"
         f"var snap={snap};var url={js_str(url)};"
+        f"var miss={'true' if reload_on_missing else 'false'};"
         + _RELOAD_GUARD +
         "setInterval(function(){"
         "fetch(url,{headers:{'Accept':'application/json'}})"
         ".then(function(r){return r.json();})"
-        ".then(function(d){var list=d.invoices||[d];"
-        "for(var i=0;i<list.length;i++){var it=list[i];"
-        "if(snap[it.id]!==undefined&&snap[it.id]!==it.status){qrisReload();return;}}})"
+        ".then(function(d){var list=d.invoices||[d];var seen=0;"
+        "for(var i=0;i<list.length;i++){var it=list[i];if(snap[it.id]!==undefined){seen++;"
+        "if(snap[it.id]!==it.status){qrisReload();return;}}}"
+        "if(miss&&d.invoices&&seen<Object.keys(snap).length)qrisReload();})"
         ".catch(function(){});"
         # 1 dtk agar status lunas tampil < 3 dtk setelah notifikasi masuk.
         "},1000);})();</script>"
@@ -1530,29 +1551,73 @@ aria-valuemax="100" aria-label="Kemajuan Quickstart"><i style="width:{pct}%"></i
         + _poll_script({i["id"]: i["status"] for i in invoices}, "/invoices?format=json"))
 
 
-def invoices_page(session, invoices: list) -> str:
-    rows = "".join(
-        f"<tr><td><a href='/invoices/{i['id']}'>{esc(i['description'] or i['id'][:8])}</a></td>"
-        f"<td>{rp(i['amount'])}</td><td>+{i['unique_code']}</td><td>{rp(i['payable'])}</td>"
-        f"<td>{status_badge(i['status'])}</td><td>{ts(i['created_at'])}</td></tr>"
-        for i in invoices)
-    body = (f"<table><tr><th scope=\"col\">Deskripsi</th><th scope=\"col\">Nominal</th>"
-            f"<th scope=\"col\">Kode unik</th><th scope=\"col\">Total bayar</th>"
-            f"<th scope=\"col\">Status</th><th scope=\"col\">Dibuat</th></tr>{rows}</table>"
-            if rows else _empty_state(
-                _ICON_LIST, "Belum ada tagihan",
-                "Buat tagihan pertama Anda: isi nominal, tunjukkan QR ke pembeli, "
-                "dan pembayaran akan terdeteksi lunas otomatis.",
-                "/invoices/new", "+ Buat tagihan pertama"))
+def _invoice_row(i) -> str:
+    st = i["status"]
+    note = ""
+    if st == "pending":
+        note = f"<span class='sub'>Berlaku sampai {ts(i['expires_at'])}</span>"
+    elif st == "paid" and i["paid_at"]:
+        note = f"<span class='sub'>Dibayar {ts(i['paid_at'])}</span>"
+    test = "" if i["livemode"] else " <span class='badge'>Uji</span>"
+    return (f"<tr><td><a href='/invoices/{i['id']}'>{esc(i['description'] or i['id'][:8])}</a>{test}"
+            f"<span class='sub'>{ts(i['created_at'])}</span></td>"
+            f"<td class='num'>{rp(i['payable'])}"
+            f"<span class='sub'>{rp(i['amount'])} + kode {i['unique_code']}</span></td>"
+            f"<td>{status_badge(st)}{note}</td></tr>")
+
+
+def invoices_page(session, invoices: list, status: str | None = None,
+                  page: int = 1, has_next: bool = False,
+                  counts: dict | None = None) -> str:
+    counts = counts or {}
+    total = sum(counts.values())
+    cur = ' aria-current="page"'
+    tabs = "".join(
+        f"<a href='{'/invoices' if not v else '/invoices?status=' + v}'"
+        f"{cur if (v or None) == status else ''}>{label} "
+        f"<span class=\"count\">{total if not v else counts.get(v, 0)}</span></a>"
+        for v, label in (("", "Semua"), ("pending", "Menunggu"), ("paid", "Lunas"),
+                         ("expired", "Kedaluwarsa"), ("cancelled", "Dibatalkan")))
+
+    def link(p: int) -> str:
+        q = (f"status={status}" if status else "") + (
+            ("&amp;" if status else "") + f"page={p}" if p > 1 else "")
+        return "/invoices" + ("?" + q if q else "")
+
+    pager = ""
+    if page > 1 or has_next:
+        pager = (f"<nav class=\"pager\" aria-label=\"Halaman tagihan\"><span>Halaman {page}</span><span>"
+                 + (f"<a class='btn ghost sm' href='{link(page - 1)}'>Sebelumnya</a> " if page > 1 else "")
+                 + (f"<a class='btn ghost sm' href='{link(page + 1)}'>Berikutnya</a>" if has_next else "")
+                 + "</span></nav>")
+    if invoices:
+        body = ("<table><tr><th scope=\"col\">Tagihan</th><th scope=\"col\" class=\"num\">Total bayar</th>"
+                "<th scope=\"col\">Status</th></tr>"
+                + "".join(_invoice_row(i) for i in invoices) + "</table>")
+    elif total and page > 1:
+        body = _empty_state(_ICON_LIST, "Halaman ini kosong",
+                            "Tidak ada tagihan lagi di halaman ini.",
+                            link(1), "Kembali ke halaman 1")
+    elif total:
+        body = _empty_state(_ICON_LIST, "Tidak ada tagihan di sini",
+                            "Belum ada tagihan dengan status ini.",
+                            "/invoices", "Lihat semua tagihan")
+    else:
+        body = _empty_state(
+            _ICON_LIST, "Belum ada tagihan",
+            "Buat tagihan pertama Anda: isi nominal, tunjukkan QR ke pembeli, "
+            "dan pembayaran akan terdeteksi lunas otomatis.",
+            "/invoices/new", "+ Buat tagihan pertama")
+    poll = "/invoices?format=json" + (f"&status={status}" if status else "") + (
+        f"&page={page}" if page > 1 else "")
     return layout("Tagihan", session, f"""
-<div class="card"><h2>Tagihan</h2>
-<p class="muted">Setiap tagihan menghasilkan QR dengan nominal persis yang harus
-dibayar pembeli. <b>Kode unik</b> (Rp1–999) ditambahkan agar pembayaran bisa
-dicocokkan otomatis ke tagihan yang benar — jadi total bayar sedikit berbeda
-dari nominal asli.</p>
-<p><a class="btn" href="/invoices/new">+ Buat tagihan</a></p>
-{body}</div>"""
-        + _poll_script({i["id"]: i["status"] for i in invoices}, "/invoices?format=json"))
+<section class="card inv-card"><div class="card-h"><h3>{_ICON_LIST}Daftar tagihan</h3>
+<div class="card-h-actions"><a class='btn ghost sm' href='/invoices/export.csv'>Unduh CSV</a>
+<a class='btn sm' href='/invoices/new'>+ Buat tagihan</a></div></div>
+<p class="muted card-sub">Total bayar adalah nominal ditambah kode unik Rp1 sampai Rp999, supaya pembayaran cocok otomatis ke tagihan yang benar.</p>
+<nav class="filter" aria-label="Saring status tagihan">{tabs}</nav>
+{body}{pager}</section>"""
+        + _poll_script({i["id"]: i["status"] for i in invoices}, poll, reload_on_missing=bool(status)))
 
 
 def invoice_new_page(session, qris_list: list, error: str = "",
