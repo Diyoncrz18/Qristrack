@@ -60,8 +60,13 @@ def signed(path, body, ts=None, secret=SECRET, device="d_kontrak"):
     return {"X-KQ-Device": device, "X-KQ-Timestamp": ts, "X-KQ-Signature": sig}
 
 
-def code(b):
-    return json.loads(b)["code"]
+def err(b):
+    j = json.loads(b)
+    return j["code"], j["message"]
+
+
+SIG = ("signature_invalid", "signature_invalid")
+WINDOW = ("signature_invalid", "timestamp di luar jendela 300 detik")
 
 
 DB_FILE = os.path.join(os.path.dirname(__file__), "test_contract_listener.db")
@@ -84,6 +89,23 @@ try:
             "INSERT INTO devices (id, merchant_id, name, secret, paired_at, last_seen_at, online_state, revoked) "
             "VALUES (?,?,?,?,?,?,?,?)",
             (did, "m_kontrak", name, SECRET, now, None, 0, revoked))
+
+    # merchant kedua untuk fan-out webhook_endpoints; punya webhook_url agar
+    # terlihat bila fallback (endpoint_id NULL) ikut terantre.
+    testdb.execute(
+        "INSERT INTO merchants (id, name, email, password_hash, api_key, webhook_url, created_at) "
+        "VALUES (?,?,?,?,?,?,?)",
+        ("m_fan", "Fan", "fan@contoh.test", "x", "k_fan", "http://127.0.0.1:9/fallback", now))
+    testdb.execute(
+        "INSERT INTO devices (id, merchant_id, name, secret, paired_at, last_seen_at, online_state, revoked) "
+        "VALUES (?,?,?,?,?,?,?,?)",
+        ("d_fan", "m_fan", "HP Fan", SECRET, now, None, 0, 0))
+    for eid, events in (("ep_semua", "*"), ("ep_bayar", "payment.paid"),
+                        ("ep_trim", " payment.paid, device.online")):
+        testdb.execute(
+            "INSERT INTO webhook_endpoints (id, merchant_id, url, secret, events, created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (eid, "m_fan", f"http://127.0.0.1:9/{eid}", "whsec_x", events, now))
 
     body = '{"battery":80}'
     s, h, b = post(HB, body, signed(HB, body))
@@ -110,24 +132,24 @@ try:
 
     body = '{"battery":78}'
     s, _, b = post(HB, body, signed(HB, body, secret=b"z" * 32))
-    check("rahasia salah", s == 401 and code(b) == "signature_invalid", str((s, b)))
+    check("rahasia salah", s == 401 and err(b) == SIG, str((s, b)))
 
     now_s = int(time.time())
     body = '{"battery":77}'
     s, _, b = post(HB, body, signed(HB, body, ts=now_s - 310))
-    check("timestamp lampau", s == 401 and code(b) == "signature_invalid")
+    check("timestamp lampau", s == 401 and err(b) == WINDOW)
     s, _, b = post(HB, body, signed(HB, body, ts=now_s + 310))
-    check("timestamp masa depan", s == 401 and code(b) == "signature_invalid")
+    check("timestamp masa depan", s == 401 and err(b) == WINDOW)
     s, _, b = post(HB, body, signed(HB, body, ts=now_s - 290))
     check("timestamp dalam jendela", s == 200)
     s, _, b = post(HB, body, signed(HB, body, ts="abc"))
-    check("timestamp bukan angka", s == 401 and code(b) == "signature_invalid")
+    check("timestamp bukan angka", s == 401 and err(b) == SIG)
 
     body = '{"battery":76}'
     s, _, b = post(HB, body, signed(HB, body, device="d_tidak_ada"))
-    check("perangkat tak dikenal", s == 401 and code(b) == "device_unknown")
+    check("perangkat tak dikenal", s == 401 and err(b) == ("device_unknown", "device_unknown"))
     s, _, b = post(HB, body, signed(HB, body, device="d_cabut"))
-    check("perangkat dicabut", s == 403 and code(b) == "device_revoked")
+    check("perangkat dicabut", s == 403 and err(b) == ("device_revoked", "device_revoked"))
 
     body = '{\n  "t": "Gorengan Léon"\n}'
     s, _, b = post(HB, body, signed(HB, body))
@@ -136,9 +158,38 @@ try:
     ev = testdb.query("SELECT * FROM api_events WHERE merchant_id='m_kontrak'")
     check("heartbeat kedua tanpa event baru", [e["type"] for e in ev] == ["device.online"])
 
+    body = '{"battery":50}'
+    s, _, b = post(HB, body, signed(HB, body, device="d_fan"))
+    check("heartbeat merchant kedua", s == 200)
+    ev = testdb.query("SELECT * FROM api_events WHERE merchant_id='m_fan'")
+    check("merchant kedua: satu device.online", [e["type"] for e in ev] == ["device.online"])
+    wd = testdb.query("SELECT * FROM webhook_deliveries WHERE merchant_id='m_fan'")
+    check("fan-out: endpoint * dan yang ber-trim, tanpa fallback",
+          sorted(w["endpoint_id"] or "" for w in wd) == ["ep_semua", "ep_trim"]
+          and all(w["event_type"] == "device.online" for w in wd),
+          str([(w["endpoint_id"], w["event_type"]) for w in wd]))
+
     p404 = "/v1/listener/tidak-ada"
+    before = testdb.query("SELECT last_seen_at FROM devices WHERE id='d_kontrak'")[0]["last_seen_at"]
+    time.sleep(0.05)
     s, _, b = post(p404, "{}", signed(p404, "{}"))
-    check("path tak dikenal", s == 404 and code(b) == "not_found")
+    check("path tak dikenal", s == 404 and err(b) == ("not_found", "not_found"))
+    after = testdb.query("SELECT last_seen_at FROM devices WHERE id='d_kontrak'")[0]["last_seen_at"]
+    check("404 tetap memperbarui last_seen_at", after > before, str((before, after)))
+
+    # saudara basi: HP merchant yang sama, online_state 1 tetapi sepi > 420 detik
+    testdb.execute(
+        "INSERT INTO devices (id, merchant_id, name, secret, paired_at, last_seen_at, online_state, revoked) "
+        "VALUES (?,?,?,?,?,?,?,?)",
+        ("d_basi", "m_kontrak", "HP Basi", SECRET, now, now - 500_000, 1, 0))
+    body = '{"battery":49}'
+    s, _, b = post(HB, body, signed(HB, body))
+    check("heartbeat memicu penyegaran saudara", s == 200)
+    st = testdb.query("SELECT online_state FROM devices WHERE id='d_basi'")[0]
+    check("saudara basi jadi offline", st["online_state"] == 0)
+    off = [e for e in testdb.query("SELECT * FROM api_events WHERE merchant_id='m_kontrak' AND type='device.offline'")
+           if json.loads(e["data"])["data"]["device"]["id"] == "d_basi"]
+    check("tepat satu device.offline untuk saudara", len(off) == 1)
 
     # Server Python di SQLite: replay (INSERT seen_signatures gagal) meninggalkan
     # koneksi thread dengan transaksi terbuka, sehingga request berikutnya 500
@@ -149,7 +200,7 @@ try:
     hdr = signed(HB, body)
     s1, _, _ = post(HB, body, hdr)
     s2, _, b2 = post(HB, body, hdr)
-    check("replay ditolak", s1 == 200 and s2 == 401 and code(b2) == "signature_invalid")
+    check("replay ditolak", s1 == 200 and s2 == 401 and err(b2) == ("signature_invalid", "replay terdeteksi"))
 
     proc.terminate()
     proc.wait(10)

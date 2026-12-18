@@ -56,12 +56,16 @@ try:
     for m, p in (("PUT", "/healthz"), ("DELETE", "/api/v2/invoices"),
                  ("PATCH", "/v1/listener/heartbeat")):
         s, h, b = req(m, p)
-        check(f"{m} {p} 405", s == 405 and json.loads(b)["code"] == "method_not_allowed")
+        check(f"{m} {p} 405", s == 405 and json.loads(b)["code"] == "method_not_allowed"
+              and json.loads(b)["message"] == "Metode HTTP tidak didukung; gunakan GET, HEAD, atau POST.", b.decode())
         check(f"{m} {p} Allow", h["Allow"] == "GET, HEAD, POST, OPTIONS")
     s, h, b = req("OPTIONS", "/api/v2/invoices")
     check("OPTIONS 204", s == 204 and h["Allow"] == "GET, HEAD, POST, OPTIONS")
     s, h, b = req("POST", "/v1/listener/heartbeat/", b"{}")
-    check("tanpa redirect garis miring", s not in (301, 302, 307, 308))
+    check("garis miring akhir: 401 device_unknown",
+          s == 401 and json.loads(b)["code"] == "device_unknown", str((s, b)))
+    s, h, b = req("POST", "/healthz", b"{}")
+    check("POST /healthz 200", s == 200 and json.loads(b) == {"ok": True}, str((s, b)))
 
     print(f"Semua {len(PASS)} pemeriksaan lolos.")
 finally:

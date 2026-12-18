@@ -46,4 +46,16 @@ except SystemExit as e:
 check("server lain wajib Postgres", ok)
 check("HOSTNAME diisi", testdb.server_env(8788, "switch", "")["HOSTNAME"] == "127.0.0.1")
 
+os.environ.pop("QT_SERVER_CMD", None)
+importlib.reload(testdb)
+import socket
+with socket.socket() as srv:
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    try:
+        testdb.launch(srv.getsockname()[1], "switch"); ok = False
+    except SystemExit as e:
+        ok = "sudah dipakai" in str(e)
+check("port terpakai ditolak sebelum server dimulai", ok)
+
 print(f"Semua {N} pemeriksaan lolos.")

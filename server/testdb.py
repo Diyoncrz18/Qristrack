@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import shlex
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -57,11 +58,18 @@ def launch(port: int, suite: str, db_file: str = "") -> subprocess.Popen:
     other = bool(os.environ.get("QT_SERVER_CMD", ""))
     if other and BACKEND != "postgres":
         raise SystemExit("QT_SERVER_CMD butuh TEST_DATABASE_URL")
+    with socket.socket() as sk:
+        sk.settimeout(1)
+        if sk.connect_ex(("127.0.0.1", port)) == 0:
+            raise SystemExit(f"port {port} sudah dipakai proses lain; hentikan dulu "
+                             "agar tes tidak lolos palsu terhadap server sisa")
     env = server_env(port, suite, db_file)
+    cmd = server_cmd()
+    print(f"[testdb] menjalankan {' '.join(cmd)} (cwd={server_cwd()}, backend={BACKEND})")
     if other:
         subprocess.run([sys.executable, "-c", "import db; db.init()"],
                        cwd=_HERE, env=env, check=True)
-    return subprocess.Popen(server_cmd(), cwd=server_cwd(), env=env,
+    return subprocess.Popen(cmd, cwd=server_cwd(), env=env,
                             stdout=server_out(suite), stderr=subprocess.STDOUT)
 
 
