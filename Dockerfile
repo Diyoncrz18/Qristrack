@@ -2,6 +2,8 @@ FROM python:3.12-slim
 
 WORKDIR /app
 COPY server/ /app/
+# Situs docs disajikan server di /panduan/ (dicari di ../docs-site dari /app).
+COPY docs-site/ /docs-site/
 RUN pip install --no-cache-dir -r requirements.txt
 
 ENV DB_PATH=/data/app.db

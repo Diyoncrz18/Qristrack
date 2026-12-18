@@ -269,7 +269,8 @@ try:
     check("hero menyebut HP Android lama", "HP Android lama" in html_text)
     _footer = html_text.split("<footer>")[1].split("</footer>")[0]
     check("footer berisi tautan dokumentasi & kontak",
-          "/api/docs" in _footer and "/contact" in _footer)
+          "/api/docs" in _footer and "/contact" in _footer
+          and "/panduan/" in _footer)
 
     status, html_text = req("GET", "/contact")
     check("halaman kontak: meta + kanal alternatif",
@@ -302,6 +303,29 @@ try:
     status, _, text = raw_req("GET", "/robots.txt")
     check("robots.txt melarang dashboard",
           status == 200 and "Disallow: /dashboard" in text)
+
+    # Situs docs di /panduan/: publik, dari folder docs-site, dan pola
+    # nama berkas yang ketat menolak segala upaya keluar folder.
+    status, hdrs, _ = raw_req("GET", "/panduan")
+    check("panduan: /panduan diarahkan ke /panduan/",
+          status == 303 and hdrs.get("location") == "/panduan/")
+    status, hdrs, text = raw_req("GET", "/panduan/")
+    check("panduan: beranda docs tampil tanpa sesi",
+          status == 200 and 'data-page="index"' in text
+          and hdrs.get("content-type", "").startswith("text/html"))
+    status, _, text = raw_req("GET", "/panduan/rest-api.html")
+    check("panduan: halaman lain tampil",
+          status == 200 and 'data-page="rest-api"' in text)
+    status, hdrs, _ = raw_req("GET", "/panduan/assets/docs.css")
+    check("panduan: aset CSS dengan tipe dan cache benar",
+          status == 200 and hdrs.get("content-type", "").startswith("text/css")
+          and "public" in hdrs.get("cache-control", ""))
+    for _p in ("/panduan/../main.py", "/panduan/%2e%2e/main.py",
+               "/panduan/assets/../../server/main.py", "/panduan/..%5cmain.py",
+               "/panduan/assets/", "/panduan/tidak-ada.html"):
+        status, _, text = raw_req("GET", _p)
+        check(f"panduan: {_p} ditolak 404",
+              status == 404 and "import " not in text)
 
     # Email kontak tidak valid (a@b) ditolak regex yang sama dengan
     # register, dan kiriman tidak valid tidak membakar kuota rate-limit:
@@ -338,6 +362,7 @@ try:
           'id="api-key"' in html_text and 'id="profil"' not in html_text)
     status, html_text = req("GET", "/dashboard")
     check("register -> dashboard", status == 200 and "Lunas hari ini" in html_text)
+    check("sidebar dasbor menautkan Panduan", 'href="/panduan/"' in html_text)
 
     status, html_text = req("GET", "/qris")
     csrf = csrf_from(html_text)

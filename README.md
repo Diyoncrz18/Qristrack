@@ -40,9 +40,10 @@ Dana tidak pernah melewati QRISTrack: server hanya membaca teks notifikasi.
 
 Desain protokol lengkap ada di `BLUEPRINT.md`.
 
-Dokumentasi lengkap ada di `docs-site/`. Untuk membacanya secara lokal, jalankan
-`python3 -m http.server 8000 --directory docs-site` lalu buka `http://localhost:8000`.
-Folder ini bisa langsung disajikan oleh hosting statis seperti GitHub Pages.
+Dokumentasi lengkap ada di `docs-site/` dan disajikan server QRISTrack di
+`/panduan/` (misalnya `http://localhost:8791/panduan/`), juga tertaut dari menu
+Panduan di dashboard. Folder ini bisa pula disajikan terpisah oleh hosting statis
+seperti GitHub Pages.
 
 ## Quickstart (Docker)
 
