@@ -12,6 +12,12 @@
   Open-source dan self-hosted, tanpa API bank dan tanpa biaya payment gateway per transaksi.
 </p>
 
+<p align="center">
+  <a href="https://github.com/Diyoncrz18/Qristrack/actions/workflows/ci.yml"><img src="https://github.com/Diyoncrz18/Qristrack/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Diyoncrz18/Qristrack/actions/workflows/codeql.yml"><img src="https://github.com/Diyoncrz18/Qristrack/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="https://github.com/Diyoncrz18/Qristrack/actions/workflows/security.yml"><img src="https://github.com/Diyoncrz18/Qristrack/actions/workflows/security.yml/badge.svg?branch=main" alt="Keamanan"></a>
+</p>
+
 ## Cara kerja
 
 1. Aplikasi Android QRISTrack di HP merchant membaca notifikasi pembayaran
@@ -82,6 +88,22 @@ cd server
 DB_PATH=/var/lib/qris/app.db python3 main.py     # port 8791
 python3 test_e2e.py                              # uji end-to-end
 ```
+
+## Pengujian
+
+Semua suite dijalankan oleh satu runner, sama seperti di CI:
+
+```bash
+pip install -r server/requirements.txt -r requirements-dev.txt
+python scripts/run_suites.py --mode sqlite     # server, kontrak, SDK, MCP
+```
+
+Mode `postgres` dan `nextjs` butuh database uji kosong lewat
+`TEST_DATABASE_URL` (jangan pakai database produksi). Mode `nextjs` juga
+butuh `npm --prefix web ci && npm --prefix web run build` lebih dulu.
+Setiap PR ke `main` menjalankan workflow `ci.yml` (tes, lint, cakupan,
+build Android dan Docker) dan `security.yml` (audit dependensi, gitleaks,
+Trivy); CodeQL berjalan lewat `codeql.yml`.
 
 ## Aplikasi Android
 
