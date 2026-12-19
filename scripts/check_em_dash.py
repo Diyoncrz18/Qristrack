@@ -9,6 +9,9 @@ import sys
 
 EM = chr(0x2014)
 _HUNK = re.compile(r"^@@ -\S+ \+(\d+)")
+# Pustaka pihak ketiga yang disalin apa adanya (Swagger UI, jsQR, qrcode):
+# isinya bukan tulisan proyek, jadi tidak diperiksa.
+VENDORED = ("server/static/",)
 
 
 def added_em_dash_lines(diff_text: str) -> list[tuple[str, int, str]]:
@@ -19,6 +22,8 @@ def added_em_dash_lines(diff_text: str) -> list[tuple[str, int, str]]:
         if raw.startswith("+++ "):
             p = raw[4:]
             path = None if p == "/dev/null" else p.removeprefix("b/")
+            if path and path.startswith(VENDORED):
+                path = None
         elif m := _HUNK.match(raw):
             line = int(m.group(1))
         elif raw.startswith("+") and path:

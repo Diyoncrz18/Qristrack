@@ -23,6 +23,10 @@ check("satu temuan", added_em_dash_lines(d) == [("x.py", 6, "a" + D + "b")])
 check("baris dihapus diabaikan", added_em_dash_lines("+++ b/y\n@@ -3 +3,0 @@\n-" + D + "\n") == [])
 check("bersih", added_em_dash_lines("+++ b/z\n@@ -0,0 +1 @@\n+halo\n") == [])
 check("berkas dihapus tidak memicu", added_em_dash_lines("+++ /dev/null\n@@ -1 +0,0 @@\n-" + D + "\n") == [])
+check("pustaka vendor di server/static dilewati, berkas sesudahnya tetap diperiksa",
+      added_em_dash_lines("+++ b/server/static/lib.js\n@@ -0,0 +1 @@\n+a" + D + "\n"
+                          "+++ b/server/app.py\n@@ -0,0 +1 @@\n+b" + D + "\n")
+      == [("server/app.py", 1, "b" + D)])
 
 # git gagal (ref tak dikenal) harus kode 2, bukan bersih
 root = Path(__file__).resolve().parent.parent
