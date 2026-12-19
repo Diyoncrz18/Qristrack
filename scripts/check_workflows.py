@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 USES = re.compile(r"^(\s*)(-\s+)?uses:\s*(\S+)")
 RUN = re.compile(r"^(\s*)(-\s+)?run:\s*(.*)$")
+EVENT = re.compile(r"\$\{\{\s*github\.event\.")
 SHA40 = re.compile(r"@[0-9a-f]{40}$")
 
 
@@ -34,7 +35,8 @@ def _step_lines(lines: list[str], i: int, key_indent: int) -> list[str]:
 
 def violations(path: str, text: str) -> list[str]:
     found: list[str] = []
-    lines = [_strip_comment(ln) for ln in text.splitlines()]
+    raw = text.splitlines()
+    lines = [_strip_comment(ln) for ln in raw]
     is_ci = Path(path).name == "ci.yml"
     run_indent = None  # indentasi kunci run: bila sedang di dalam blok multibaris
 
@@ -43,17 +45,22 @@ def violations(path: str, text: str) -> list[str]:
 
     for i, ln in enumerate(lines):
         n = i + 1
-        if run_indent is not None:
-            if ln.strip() and _indent(ln) <= run_indent:
-                run_indent = None
-            elif "${{ github.event." in ln:
-                add(n, "github.event.* di dalam run: (lewatkan lewat env:)")
-        m = RUN.match(ln)
-        if m and run_indent is None:
-            if "${{ github.event." in m.group(3):
-                add(n, "github.event.* di dalam run: (lewatkan lewat env:)")
+        in_run = run_indent is not None
+        if in_run and ln.strip() and _indent(ln) <= run_indent:
+            run_indent = None
+            in_run = False
+        # Di nilai run dan isi blok, '#' bukan komentar YAML (GitHub tetap meng-expand
+        # ${{ }}), jadi periksa baris mentah. Komentar YAML sungguhan ikut terdeteksi.
+        m = RUN.match(raw[i])
+        if m and not in_run:
+            in_run = True
             if m.group(3).strip()[:1] in ("|", ">"):
                 run_indent = len(m.group(1)) + (len(m.group(2)) if m.group(2) else 0)
+        if in_run:
+            if EVENT.search(raw[i]):
+                add(n, "github.event.* di dalam run: (lewatkan lewat env:)")
+            if re.search(r"\|\|\s*true\b", raw[i]):
+                add(n, "'|| true' dilarang")
         m = USES.match(ln)
         if m and not m.group(3).startswith("./"):
             ref = m.group(3)
@@ -68,7 +75,7 @@ def violations(path: str, text: str) -> list[str]:
             add(n, "pull_request_target dilarang")
         if re.search(r"continue-on-error:\s*true\b", ln):
             add(n, "continue-on-error: true dilarang")
-        if re.search(r"\|\|\s*true\b", ln):
+        if not in_run and re.search(r"\|\|\s*true\b", ln):
             add(n, "'|| true' dilarang")
         if is_ci and "secrets." in ln:
             add(n, "secrets.* dilarang di ci.yml")

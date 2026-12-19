@@ -38,5 +38,13 @@ two = CO_OK + f"    - uses: actions/checkout@{SHA}\n"
 check("checkout kedua tanpa with ditolak", violations("x.yml", two) != [])
 dash = "      - run: |\n          echo hi\n        env:\n          T: ${{ github.event.x }}\n"
 check("run dengan tanda strip, sibling env diterima", violations("x.yml", dash) == [])
+# '#' di nilai run atau isi blok bukan komentar YAML; GitHub tetap meng-expand ${{ }}
+check("event di komentar shell dalam blok run ditolak",
+      violations("x.yml", "      run: |\n        # ${{ github.event.issue.title }}\n        ls\n") != [])
+check("event setelah # di run satu baris ditolak",
+      violations("x.yml", '      run: echo "PR #1 ${{ github.event.pull_request.title }}"\n') != [])
+check("event tanpa spasi ditolak", violations("x.yml", "      run: echo ${{github.event.x}}\n") != [])
+check("|| true setelah # di run ditolak",
+      violations("x.yml", '      run: echo "a #b" && pytest || true\n') != [])
 check("komentar tidak dihitung", violations("x.yml", "# pytest || true dan pull_request_target\n") == [])
 print(f"Semua {N} pemeriksaan lolos.")
