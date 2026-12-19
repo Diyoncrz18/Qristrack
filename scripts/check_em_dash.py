@@ -32,7 +32,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("pakai: check_em_dash.py <base-ref>", file=sys.stderr)
         return 2
-    r = subprocess.run(["git", "diff", "-U0", f"{argv[0]}...HEAD"],  # noqa: S603, S607
+    r = subprocess.run(["git", "diff", "--no-color", "--no-ext-diff", "-U0", f"{argv[0]}...HEAD"],  # noqa: S603, S607
                        capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         print(f"git diff gagal: {r.stderr.strip()}", file=sys.stderr)

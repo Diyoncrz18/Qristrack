@@ -1,5 +1,5 @@
 target-version = "py312"
-exclude = ["poc", "web", "android"]
+extend-exclude = ["poc", "web", "android"]
 
 [lint]
 select = ["E9", "F", "B", "S"]
