@@ -1,4 +1,6 @@
 """Tes pemeriksa kebijakan workflow (check_workflows.py). Tanpa jaringan."""
+from pathlib import Path
+
 from check_workflows import violations
 
 N = 0
@@ -47,4 +49,16 @@ check("event tanpa spasi ditolak", violations("x.yml", "      run: echo ${{githu
 check("|| true setelah # di run ditolak",
       violations("x.yml", '      run: echo "a #b" && pytest || true\n') != [])
 check("komentar tidak dihitung", violations("x.yml", "# pytest || true dan pull_request_target\n") == [])
+# gerbang agregat: needs harus persis semua job lain
+GATE = "jobs:\n  a:\n    runs-on: x\n  b:\n    runs-on: x\n  ci-ok:\n    needs: [{}]\n    if: always()\n"
+check("gerbang kurang satu job ditolak", violations("x.yml", GATE.format("a")) != [])
+check("gerbang persis semua job diterima", violations("x.yml", GATE.format("a, b")) == [])
+check("gerbang dengan job tak dikenal ditolak", violations("x.yml", GATE.format("a, b, z")) != [])
+check("security-ok juga diperiksa",
+      violations("x.yml", GATE.format("a").replace("ci-ok", "security-ok")) != [])
+BLOK = "jobs:\n  a:\n    runs-on: x\n  ci-ok:\n    needs:\n      - a\n"
+check("needs berbentuk daftar blok diterima", violations("x.yml", BLOK) == [])
+REAL = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+for nama in ("ci.yml", "security.yml"):
+    check(f"{nama} asli sesuai", violations(nama, (REAL / nama).read_text(encoding="utf-8")) == [])
 print(f"Semua {N} pemeriksaan lolos.")

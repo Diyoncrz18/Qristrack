@@ -36,6 +36,13 @@ def missing_modules(expected: set[str], measured: set[str]) -> list[str]:
     return [f"{n} tidak terukur" for n in sorted(expected - measured)]
 
 
+def total_problems(total: float, fail_under: float | None) -> list[str]:
+    """fail_under hilang atau nol berarti gerbang total mati: dianggap masalah."""
+    if not fail_under:
+        return ["fail_under tidak diatur (atau 0) di server/.coveragerc"]
+    return [f"total {total:.2f}% < {fail_under}%"] if total < fail_under else []
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("pemakaian: coverage_gate.py <folder-data>", file=sys.stderr)
@@ -64,8 +71,7 @@ def main(argv: list[str]) -> int:
 
     problems = missing_modules(production_modules(), set(pct)) + below_threshold(pct, CRITICAL)
     need_total = cov.config.fail_under or 0
-    if total < need_total:
-        problems.append(f"total {total:.2f}% < {need_total}%")
+    problems += total_problems(total, cov.config.fail_under)
     print("\nSemua modul produksi:")
     for name in sorted(pct):
         print(f"  {name:<24} {pct[name]:6.1f}%")

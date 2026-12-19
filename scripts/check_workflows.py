@@ -33,6 +33,45 @@ def _step_lines(lines: list[str], i: int, key_indent: int) -> list[str]:
     return out
 
 
+GATES = ("ci-ok", "security-ok")
+
+
+def _gate_violations(path: str, lines: list[str]) -> list[str]:
+    """Job ci-ok/security-ok wajib mencantumkan di needs persis semua job lain."""
+    start = next((i for i, ln in enumerate(lines) if ln.rstrip() == "jobs:"), None)
+    if start is None:
+        return []
+    ids: dict[str, int] = {}  # id job -> indeks baris
+    job_indent = None
+    for i in range(start + 1, len(lines)):
+        ln = lines[i]
+        if not ln.strip():
+            continue
+        if _indent(ln) == 0:
+            break
+        job_indent = _indent(ln) if job_indent is None else job_indent
+        m = re.match(r"^(\S[^:]*):\s*$", ln.strip())
+        if _indent(ln) == job_indent and m:
+            ids[m.group(1)] = i
+    found = []
+    for gate in GATES:
+        if gate not in ids:
+            continue
+        body = _step_lines(lines, ids[gate], job_indent + 1)
+        text = "\n".join(body)
+        m = re.search(r"^\s*needs:\s*\[([^\]]*)\]", text, re.M)
+        if m:
+            listed = {x.strip() for x in m.group(1).split(",") if x.strip()}
+        else:
+            m = re.search(r"^(\s*)needs:\s*$((?:\n\1\s+-\s*\S+)+)", text, re.M)
+            listed = set(re.findall(r"-\s*(\S+)", m.group(2))) if m else set()
+        want = set(ids) - {gate}
+        if listed != want:
+            diff = f"kurang {sorted(want - listed)}, lebih {sorted(listed - want)}"
+            found.append(f"{path}:{ids[gate] + 1}: needs di {gate} harus persis semua job lain ({diff})")
+    return found
+
+
 def violations(path: str, text: str) -> list[str]:
     found: list[str] = []
     raw = text.splitlines()
@@ -79,7 +118,7 @@ def violations(path: str, text: str) -> list[str]:
             add(n, "'|| true' dilarang")
         if is_ci and "secrets." in ln:
             add(n, "secrets.* dilarang di ci.yml")
-    return found
+    return found + _gate_violations(path, lines)
 
 
 def main() -> int:

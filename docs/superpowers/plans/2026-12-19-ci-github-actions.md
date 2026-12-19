@@ -362,6 +362,7 @@ check("|| true ditolak", violations("x.yml", "      run: pytest || true\n") != [
     - wajib lewat PR;
     - check wajib: `ci-ok`, `security-ok`, `Analyze (python)`, `Analyze (javascript-typescript)`, `Analyze (java-kotlin)`, `Analyze (actions)`;
     - cabang harus up to date sebelum merge;
+    - aturan "Require code scanning results": tool CodeQL, security alerts pada High atau lebih tinggi, alerts pada Errors; nama check CodeQL yang wajib adalah `Analyze (python)`, `Analyze (javascript-typescript)`, `Analyze (java-kotlin)`, dan `Analyze (actions)` (bersama `ci-ok` dan `security-ok`);
     - force push dan penghapusan cabang diblokir.
   - Secret scanning dan push protection aktif.
   - Private vulnerability reporting aktif.
