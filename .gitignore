@@ -17,3 +17,9 @@ mcp/config-vm.json
 # Log & artefak build lokal
 *.log
 .kotlin/
+
+# Cakupan kode
+.covdata/
+htmlcov/
+.coverage*
+!server/.coveragerc

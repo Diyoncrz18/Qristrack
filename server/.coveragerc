@@ -1,0 +1,16 @@
+# Dipakai lewat COVERAGE_PROCESS_START (subproses server) dan scripts/coverage_gate.py.
+# COVERAGE_FILE wajib absolut (mis. $PWD/.covdata/.coverage) agar data dari semua
+# proses dengan cwd berbeda masuk satu folder. Himpunan terukur dikunci lewat pola
+# absolut-agnostik: hanya modul server, bukan skrip suite, testdb, atau mcp/.
+[run]
+branch = True
+parallel = True
+sigterm = True
+include = */server/*.py
+omit =
+    */server/test_*.py
+    */server/testdb.py
+
+[report]
+show_missing = True
+fail_under = 83

@@ -1,0 +1,63 @@
+"""Gerbang cakupan kode server: gabung data subproses, cek total dan modul kritis.
+
+Pemakaian (dari akar repo): python scripts/coverage_gate.py <folder-data>
+Kode keluar: 0 lolos, 1 gagal (tanpa data, total atau modul kritis di bawah ambang),
+2 salah pakai.
+"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import coverage
+
+ROOT = Path(__file__).resolve().parent.parent
+RCFILE = ROOT / "server" / ".coveragerc"
+CRITICAL = {"security.py": 90, "amount_parser.py": 90, "qris.py": 90, "webhooks.py": 90}
+
+
+def below_threshold(percent_by_file: dict[str, float], thresholds: dict[str, int]) -> list[str]:
+    out = []
+    for name, need in thresholds.items():
+        if name not in percent_by_file:
+            out.append(f"{name} tidak terukur")
+        elif percent_by_file[name] < need:
+            out.append(f"{name} {percent_by_file[name]:.1f}% < {need}%")
+    return out
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 1:
+        print("pemakaian: coverage_gate.py <folder-data>", file=sys.stderr)
+        return 2
+    data_dir = Path(argv[0]).resolve()
+    if not list(data_dir.glob(".coverage.*")):
+        print(f"GAGAL: tidak ada berkas data .coverage.* di {data_dir}", file=sys.stderr)
+        return 1
+
+    cov = coverage.Coverage(data_file=str(data_dir / ".coverage"), config_file=str(RCFILE))
+    cov.combine(data_paths=[str(data_dir)], keep=True)
+    cov.load()
+    total = cov.report(file=sys.stdout)  # menampilkan tabel + baris yang belum tersentuh
+
+    with tempfile.TemporaryDirectory() as tmp:
+        js = Path(tmp) / "cov.json"
+        cov.json_report(outfile=str(js))
+        files = json.loads(js.read_text(encoding="utf-8"))["files"]
+    pct = {Path(f).name: v["summary"]["percent_covered"] for f, v in files.items()}
+
+    problems = below_threshold(pct, CRITICAL)
+    need_total = cov.config.fail_under or 0
+    if total < need_total:
+        problems.append(f"total {total:.2f}% < {need_total}%")
+    print("\nModul kritis:")
+    for name in CRITICAL:
+        print(f"  {name:<18} {pct.get(name, 0.0):6.1f}% (min {CRITICAL[name]}%)")
+    print(f"  {'TOTAL':<18} {total:6.2f}% (min {need_total}%)")
+    for p in problems:
+        print("GAGAL:", p, file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
