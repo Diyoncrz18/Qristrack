@@ -35,13 +35,13 @@ SERVER_INFO = {"name": "qristrack", "version": "0.1.0"}
 
 def api(method: str, path: str, body: dict | None = None) -> tuple[int, object]:
     raw = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(API_BASE + path, data=raw, method=method)
+    req = urllib.request.Request(API_BASE + path, data=raw, method=method)  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
     req.add_header("Content-Type", "application/json")
     req.add_header("Accept", "application/json")
     if API_KEY:
         req.add_header("Authorization", f"Bearer {API_KEY}")
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
             return resp.status, json.loads(resp.read().decode() or "{}")
     except urllib.error.HTTPError as e:
         try:

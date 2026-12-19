@@ -1384,7 +1384,7 @@ try:
                         (_now - 400 * _hari,))
             _rc.commit()
             _hasil = _maint.sweep_retention(c=_rc, now=_now)
-            _sisa = {t: [r[0] for r in _rc.execute(f"SELECT {col} FROM {t}")]
+            _sisa = {t: [r[0] for r in _rc.execute(f"SELECT {col} FROM {t}")]  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                      for t, col in (("seen_signatures", "signature"),
                                     ("idempotency_keys", "key"),
                                     ("webhook_deliveries", "id"),

@@ -69,7 +69,7 @@ def launch(port: int, suite: str, db_file: str = "") -> subprocess.Popen:
     if other:
         subprocess.run([sys.executable, "-c", "import db; db.init()"],
                        cwd=_HERE, env=env, check=True)
-    return subprocess.Popen(cmd, cwd=server_cwd(), env=env,
+    return subprocess.Popen(cmd, cwd=server_cwd(), env=env,  # noqa: S603 perintah disusun dari konfigurasi uji, tanpa shell
                             stdout=server_out(suite), stderr=subprocess.STDOUT)
 
 
@@ -78,7 +78,7 @@ def wait_ready(base: str, proc: subprocess.Popen, timeout: float = 90.0) -> None
     end = time.time() + timeout
     while proc.poll() is None and time.time() < end:
         try:
-            with urllib.request.urlopen(base + "/healthz", timeout=1) as r:
+            with urllib.request.urlopen(base + "/healthz", timeout=1) as r:  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
                 if r.status == 200:
                     return
         except OSError:

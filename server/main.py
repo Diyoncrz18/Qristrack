@@ -17,7 +17,7 @@ from http_app import Handler
 
 
 def main() -> None:
-    host = os.environ.get("HOST", "0.0.0.0")
+    host = os.environ.get("HOST", "0.0.0.0")  # noqa: S104 bind semua antarmuka disengaja (HOST dapat diatur)
     port = int(os.environ.get("PORT", "8791"))
     db.init()
     webhooks.start()

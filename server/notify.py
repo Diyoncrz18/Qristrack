@@ -22,7 +22,7 @@ def _post(url: str, payload: dict) -> tuple[str, str]:
     if blocked:
         return "blocked", blocked
     try:
-        req = urllib.request.Request(
+        req = urllib.request.Request(  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
             url, data=json.dumps(payload).encode(), method="POST")
         req.add_header("Content-Type", "application/json")
         # Tanpa redirect, sama seperti webhook (anti SSRF via 3xx).

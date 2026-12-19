@@ -61,11 +61,11 @@ def periksa_data_api() -> None:
     base, key = os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_ANON_KEY", "")
     if not (base and key):
         return
-    req = urllib.request.Request(base.rstrip("/") + "/rest/v1/invoices?select=id",
+    req = urllib.request.Request(base.rstrip("/") + "/rest/v1/invoices?select=id",  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
                                  headers={"apikey": key, "Authorization": f"Bearer {key}",
                                           "Accept-Profile": db.DB_SCHEMA})
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
             status = r.status
     except urllib.error.HTTPError as e:
         status = e.code

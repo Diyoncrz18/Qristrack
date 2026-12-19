@@ -408,7 +408,7 @@ def release() -> None:
     _local.pg = None
     try:
         c.rollback()
-    except Exception:
+    except Exception:  # noqa: S110 kegagalan sekunder sengaja diabaikan
         pass  # koneksi putus: pool membuangnya sendiri di putconn
     finally:
         _pool.putconn(c._raw)
