@@ -77,6 +77,7 @@ def _run_one(path: Path, env: dict) -> tuple[int, str]:
 
 
 def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description="Jalankan suite tes QRISTrack.")
     ap.add_argument("--mode", choices=sorted(SUITES), default="sqlite")
     ap.add_argument("--only", action="append", default=[], metavar="NAMA",

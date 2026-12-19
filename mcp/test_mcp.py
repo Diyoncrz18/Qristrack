@@ -61,10 +61,10 @@ try:
     form("POST", "/qris", {"csrf": csrf, "label": "QRIS", "provider": "dana",
                            "static_payload": build_static_sample()})
     # API key mode uji untuk simulate
-    _, html_text = form("GET", "/settings")
+    _, html_text = form("GET", "/settings/api-keys")
     csrf = re.search(r"name='csrf' value='([^']+)'", html_text).group(1)
     _, html_text = form("POST", "/settings/api-keys",
-                        {"csrf": csrf, "label": "mcp-test", "mode": "test",
+                        {"csrf": csrf, "name": "mcp-test", "mode": "test",
                          "scopes": ["invoices:read", "invoices:write",
                                     "events:read"]})
     m = re.search(r"qris_test_[A-Za-z0-9_\-]+", html_text)
@@ -135,5 +135,10 @@ try:
     print(f"\nSemua {len(PASS)} pemeriksaan MCP lolos.")
 finally:
     proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        proc.kill()
+        proc.wait()
     if os.path.exists(DB_FILE):
         os.remove(DB_FILE)
