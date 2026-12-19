@@ -255,7 +255,7 @@ class Handler(BaseHTTPRequestHandler):
             extra["Allow"] = self._ALLOW
         try:
             self._send(code, body, "application/json", extra)
-        except Exception:
+        except Exception:  # noqa: S110 kegagalan sekunder sengaja diabaikan
             # Kegagalan menulis (klien sudah putus, dsb.) tidak boleh
             # menjatuhkan thread handler; cukup tutup koneksi.
             pass
@@ -382,7 +382,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            raise ApiError(400, "bad_content_length")
+            raise ApiError(400, "bad_content_length") from None
         if length < 0:
             raise ApiError(400, "bad_content_length")
         if length > limit:
@@ -397,7 +397,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = json.loads(raw.decode() or "{}")
         except Exception:
-            raise ApiError(400, "invalid_json")
+            raise ApiError(400, "invalid_json") from None
         # Body JSON sah tapi bukan objek (array/angka/string) membuat
         # pemanggil .get() meledak menjadi 500; tolak sebagai 400.
         if not isinstance(parsed, dict):
@@ -481,7 +481,7 @@ class Handler(BaseHTTPRequestHandler):
         # tidak desinkron; kegagalan baca tidak mengubah respons.
         try:
             self._body()
-        except Exception:
+        except Exception:  # noqa: S110 kegagalan sekunder sengaja diabaikan
             pass
 
     def _method_not_allowed(self):
@@ -792,7 +792,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 amount = int(raw_amount or 0)
             except (TypeError, ValueError):
-                raise ApiError(400, "amount_invalid")
+                raise ApiError(400, "amount_invalid") from None
             # Int raksasa (mis. 10^30) lolos int() tetapi meledak
             # menjadi OverflowError saat binding SQLite -> 500.
             # Nominal sah tidak pernah di luar 0..MAX_AMOUNT.
@@ -827,13 +827,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 amount = int(data.get("amount") or 0)
             except (TypeError, ValueError):
-                raise ApiError(400, "amount_invalid")
+                raise ApiError(400, "amount_invalid") from None
             try:
                 payment = services.create_invoice(
                     device["merchant_id"], amount,
                     data.get("description", ""), data.get("qrisId"))
             except ValueError as e:
-                raise ApiError(400, str(e))
+                raise ApiError(400, str(e)) from e
             return self._json(201, {"payment": payment})
 
         if path == "/v1/listener/invoices" and method == "GET":
@@ -877,13 +877,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 amount = int(data.get("amount") or 0)
             except (TypeError, ValueError):
-                raise ApiError(400, "amount_invalid")
+                raise ApiError(400, "amount_invalid") from None
             try:
                 payment = services.create_invoice(
                     merchant["id"], amount,
                     data.get("description", ""), data.get("qrisId"))
             except ValueError as e:
-                raise ApiError(400, str(e))
+                raise ApiError(400, str(e)) from e
             return self._json(201, {"payment": payment})
         if path == "/api/v1/invoices" and method == "GET":
             self._expire_invoices(merchant["id"])
@@ -1198,7 +1198,7 @@ class Handler(BaseHTTPRequestHandler):
                                          errors=[{"field": "cursor",
                                                   "message": "Kursor tidak valid."}])
             rows = c.execute(
-                f"SELECT * FROM invoices WHERE {where} "
+                f"SELECT * FROM invoices WHERE {where} "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                 "ORDER BY created_at DESC, id DESC LIMIT ?",
                 (*params, limit + 1)).fetchall()
             has_more = len(rows) > limit
@@ -1262,7 +1262,7 @@ class Handler(BaseHTTPRequestHandler):
                 # sebagian akan tersaring di bawah.
                 fetch_limit = min(500, limit * 5) if keyinfo["qris_ids"] else limit
                 fetched = db.conn().execute(
-                    f"SELECT * FROM api_events WHERE {where} "
+                    f"SELECT * FROM api_events WHERE {where} "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                     "ORDER BY created_at ASC, id ASC LIMIT ?",
                     (*params, fetch_limit)).fetchall()
                 next_id = fetched[-1]["id"] if fetched else after
@@ -1720,7 +1720,7 @@ class Handler(BaseHTTPRequestHandler):
                 where += " AND status=?"
                 args.append(status)
             rows = c.execute(
-                f"SELECT * FROM invoices WHERE {where} ORDER BY created_at DESC, "
+                f"SELECT * FROM invoices WHERE {where} ORDER BY created_at DESC, "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                 "id DESC LIMIT ? OFFSET ?",
                 (*args, INVOICES_PER_PAGE + 1,
                  (page - 1) * INVOICES_PER_PAGE)).fetchall()
@@ -1945,7 +1945,7 @@ class Handler(BaseHTTPRequestHandler):
                 urlparse(self.path).query).get("filter") == ["unmatched"]
             where = "merchant_id=?" + (" AND outcome='unmatched'" if only_unmatched else "")
             rows = c.execute(
-                f"SELECT * FROM events WHERE {where} ORDER BY received_at "
+                f"SELECT * FROM events WHERE {where} ORDER BY received_at "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                 "DESC LIMIT 100", (mid,)).fetchall()
             # Tagihan kedaluwarsa ikut ditawarkan untuk dicocokkan
             # manual: pembayaran telat tidak boleh jalan buntu.

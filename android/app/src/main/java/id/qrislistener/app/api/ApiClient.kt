@@ -12,8 +12,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import android.content.SharedPreferences
 
 class ApiException(
@@ -88,11 +86,7 @@ class ApiClient(private val context: Context, private val prefs: Prefs) {
             ?: throw ApiException(0, "not_paired", "Secret tidak ditemukan")
         val bodyStr = body?.toString() ?: ""
         val ts = (System.currentTimeMillis() / 1000).toString()
-        val canonical = "$ts\n$method\n$path\n$bodyStr"
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(secret, "HmacSHA256"))
-        val sig = mac.doFinal(canonical.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val sig = Signing.signature(secret, ts, method, path, bodyStr)
         return request(
             method, "$api$path", bodyStr,
             mapOf(

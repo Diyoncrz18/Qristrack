@@ -1,0 +1,170 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: never
+
+  pip-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Pasang pip-audit
+        run: pip install -r requirements-dev.txt
+      - name: pip-audit
+        run: pip-audit -r server/requirements.txt -r requirements-dev.txt --strict
+
+  npm-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci
+        working-directory: web
+        run: npm ci
+      - name: npm audit
+        working-directory: web
+        run: npm audit --audit-level=moderate
+
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pasang gitleaks (rilis resmi, checksum diverifikasi)
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$f" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/gitleaks" gitleaks
+      - name: gitleaks atas seluruh riwayat
+        run: '"$RUNNER_TEMP/gitleaks/gitleaks" git --redact --exit-code 1 .'
+
+  trivy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pasang Trivy (rilis resmi, checksum diverifikasi)
+        run: |
+          f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$f" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/$f"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/trivy"
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/trivy" trivy
+      - name: Build image
+        run: docker build -t qristrack:ci .
+      - name: Trivy image
+        run: >-
+          "$RUNNER_TEMP/trivy/trivy" image --severity CRITICAL,HIGH
+          --ignore-unfixed --exit-code 1 qristrack:ci
+      - name: Trivy config
+        run: '"$RUNNER_TEMP/trivy/trivy" config --exit-code 1 .'
+
+  zap-baseline:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t qristrack:ci .
+      - name: Jalankan dan tunggu /healthz
+        run: |
+          docker run -d --name qristrack-zap -e ALLOW_REGISTRATION=0 -p 127.0.0.1:18080:8791 qristrack:ci
+          for _ in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/healthz)" = "200" ]; then
+              echo "healthz 200"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "healthz tidak 200 dalam 30 detik" >&2
+          docker logs qristrack-zap >&2
+          exit 1
+      - uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: http://localhost:18080
+          rules_file_name: .github/zap-rules.tsv
+          # Aksi hanya meneruskan -c bila ada baris IGNORE; ini memastikan berkas selalu dipakai.
+          cmd_options: '-c .github/zap-rules.tsv'
+          fail_action: true
+          allow_issue_writing: false
+          artifact_name: zap-baseline-report
+      - name: Hentikan container
+        if: always()
+        run: docker rm -f qristrack-zap
+
+  security-ok:
+    needs: [dependency-review, pip-audit, npm-audit, gitleaks, trivy, zap-baseline]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Semua job harus success, kecuali dilewati karena triggernya tidak berlaku
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          printf '%s' "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          printf '%s' "$RESULTS" | jq -e --arg ev "$EVENT_NAME" '
+            def skip_ok: {
+              "dependency-review": ($ev != "pull_request"),
+              "zap-baseline": ($ev != "schedule" and $ev != "workflow_dispatch")
+            }[.key] // false;
+            length > 0 and (to_entries | all(.value.result == "success" or (.value.result == "skipped" and skip_ok)))
+          ' > /dev/null

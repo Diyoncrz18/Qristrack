@@ -78,7 +78,7 @@ def _sweep_table(c, table: str, time_col: str,
     for _ in range(MAX_BATCHES):
         k = ", ".join(_KEY_COLUMNS[table])
         cur = c.execute(
-            f"DELETE FROM {table} WHERE ({k}) IN "
+            f"DELETE FROM {table} WHERE ({k}) IN "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
             f"(SELECT {k} FROM {table} WHERE {time_col}<? {extra} "
             f"LIMIT {BATCH})", (cutoff_ms,))
         deleted += cur.rowcount

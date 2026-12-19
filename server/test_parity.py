@@ -11,6 +11,7 @@ import http.cookiejar
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -257,8 +258,9 @@ try:
     check("judul error Inggris", json.loads(text)["title"] == "Invoice not found")
 
     # SDK Node smoke test
+    sdk_node = os.path.join(os.path.dirname(__file__), "..", "sdk", "node", "qris-listener.js")
     node_script = f"""
-const {{ QrisListener }} = require('{os.path.join(os.path.dirname(__file__), "..", "sdk", "node", "qris-listener.js")}');
+const {{ QrisListener }} = require({json.dumps(os.path.abspath(sdk_node))});
 (async () => {{
   const q = new QrisListener('{BASE}', '{test_key}');
   const inv = await q.createInvoice({{ amount: 3000, referenceId: 'SDK-1' }});
@@ -271,6 +273,19 @@ const {{ QrisListener }} = require('{os.path.join(os.path.dirname(__file__), "..
                          text=True, timeout=30)
     check("SDK Node bekerja", out.returncode == 0 and "SDK invoice" in out.stdout,
           out.stderr[:200])
+
+    # SDK PHP smoke test: tanpa php pemeriksaan GAGAL, tidak dilewati diam-diam
+    php = shutil.which("php")
+    if php is None:
+        check("SDK PHP bekerja", False, "php tidak ditemukan")
+    sdk_php = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "sdk", "php", "QrisListener.php"))
+    php_code = (f"require {json.dumps(sdk_php)};"
+                f"$q = new QrisListener({json.dumps(BASE)}, {json.dumps(test_key)});"
+                "$inv = $q->createInvoice(3000, '', 'SDK-PHP-1');"
+                "echo 'SDK PHP invoice ', $inv['id'];")
+    out = subprocess.run([php, "-r", php_code], capture_output=True, text=True, timeout=30)
+    check("SDK PHP bekerja", out.returncode == 0 and "SDK PHP invoice" in out.stdout,
+          (out.stderr or out.stdout)[:200])
 
     print(f"\nSemua {len(PASS)} pemeriksaan paritas lolos.")
 finally:

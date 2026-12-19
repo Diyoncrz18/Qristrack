@@ -415,7 +415,7 @@ else:
         # belum di-claim, jadi dua worker bisa mengirim baris yang sama.
         procs[1].terminate()
         procs[1].wait(timeout=10)
-        import http.server, socket
+        import http.server
         got, arrived = [], threading.Event()
 
         class Lambat(http.server.BaseHTTPRequestHandler):
@@ -512,7 +512,7 @@ else:
                     v["secret"] = SECRET
                 if nul and t == "contact_messages" and i == 2:
                     v["message"] = "ada\x00nul"
-                s.execute(f"INSERT INTO {t} ({','.join(v)}) VALUES ({','.join('?' * len(v))})", list(v.values()))
+                s.execute(f"INSERT INTO {t} ({','.join(v)}) VALUES ({','.join('?' * len(v))})", list(v.values()))  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
         s.commit()
         s.close()
 
@@ -544,9 +544,9 @@ else:
             rc = r.returncode
             check("migrasi: kode keluar 0", rc == 0, r.stdout + r.stderr)
             check("migrasi: DATABASE_URL tidak dicetak", PG_URL not in r.stdout + r.stderr)
-            n_pg = {t: pg_rows("test_migr", f"SELECT COUNT(*) FROM {t}")[0][0] for t in tabel}
+            n_pg = {t: pg_rows("test_migr", f"SELECT COUNT(*) FROM {t}")[0][0] for t in tabel}  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
             lite = sqlite3.connect(lite_db)
-            n_sqlite = {t: lite.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tabel}
+            n_sqlite = {t: lite.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tabel}  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
             lite.close()
             check("migrasi: jumlah baris sama di 16 tabel",
                   len(tabel) == 16 and all(n_pg[t] == n_sqlite[t] >= 1 for t in tabel), str(n_pg))
@@ -570,7 +570,7 @@ else:
             check("migrasi: NUL membuat kode keluar bukan 0/2/3/4", r3.returncode == 1, r3.stdout + r3.stderr)
             check("migrasi: pesan galat menyebut tabel", "contact_messages" in r3.stdout, r3.stdout)
             check("migrasi: NUL tidak meninggalkan baris di tabel mana pun",
-                  all(pg_rows("test_migr2", f"SELECT COUNT(*) FROM {t}")[0][0] == 0 for t in tabel))
+                  all(pg_rows("test_migr2", f"SELECT COUNT(*) FROM {t}")[0][0] == 0 for t in tabel))  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
         finally:
             for sk in ("test_migr", "test_migr2"):
                 testdb.cleanup(sk[5:])
@@ -582,7 +582,13 @@ else:
     import threading
     import check_supabase
     check("check: daftar tabel aplikasi berisi 16 tabel", len(check_supabase.TABEL) == 16)
-    cs_url = PG_URL.replace("postgres@", "qris_app@", 1)
+    # URL qris_app dibangun dari bagian host:port saja: replace teks biasa
+    # salah kena sandi kalau URL berbentuk postgres:postgres@host (CI).
+    import secrets
+    from urllib.parse import urlsplit, urlunsplit
+    cs_sandi = secrets.token_hex(16)
+    _u = urlsplit(PG_URL)
+    cs_url = urlunsplit(_u._replace(netloc=f"qris_app:{cs_sandi}@{_u.netloc.rpartition('@')[2]}"))
     ROLES = ("anon", "authenticated", "qris_app")
 
     def cs_jalankan(url=cs_url, **extra):
@@ -613,7 +619,8 @@ else:
     try:
         for r in ROLES:
             if not adm.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (r,)).fetchone():
-                adm.execute(f"CREATE ROLE {r} " + ("LOGIN" if r == "qris_app" else "NOLOGIN"))
+                # cs_sandi hanya heksadesimal, aman disisipkan sebagai literal
+                adm.execute(f"CREATE ROLE {r} " + (f"LOGIN PASSWORD '{cs_sandi}'" if r == "qris_app" else "NOLOGIN"))
                 dibuat.append(r)
         adm.execute("DROP SCHEMA IF EXISTS test_check CASCADE")
         adm.execute("CREATE SCHEMA test_check AUTHORIZATION qris_app")

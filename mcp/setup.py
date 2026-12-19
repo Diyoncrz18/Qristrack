@@ -37,11 +37,11 @@ def ask_secret(prompt: str) -> str:
 
 
 def test_connection(base: str, key: str) -> tuple[bool, str]:
-    req = urllib.request.Request(base.rstrip("/") + "/api/v2/devices")
+    req = urllib.request.Request(base.rstrip("/") + "/api/v2/devices")  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
     req.add_header("Authorization", f"Bearer {key}")
     req.add_header("Accept", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 URL dari konfigurasi operator, bukan input pengguna
             data = json.loads(resp.read().decode() or "{}")
             n = len(data.get("data", data)) if isinstance(data, (dict, list)) else 0
             return True, f"terhubung, {n} perangkat terbaca"

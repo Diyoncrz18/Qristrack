@@ -134,7 +134,7 @@ def _deliver(row) -> tuple[int, str]:
         signatures.append("v1," + base64.b64encode(mac.digest()).decode())
     legacy_sig = hmac.new(secrets[0].encode(), f"{ts}.".encode() + body,
                           hashlib.sha256).hexdigest()
-    req = urllib.request.Request(row["url"], data=body, method="POST")
+    req = urllib.request.Request(row["url"], data=body, method="POST")  # noqa: S310 URL dari merchant, skema dibatasi http/https oleh _url_blocked
     req.add_header("Content-Type", "application/json")
     req.add_header("User-Agent", "QRISTrack-Webhooks/1")
     req.add_header("webhook-id", event_id)

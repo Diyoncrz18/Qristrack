@@ -141,13 +141,13 @@ def auth_device(headers, method: str, path: str, raw: bytes):
     try:
         ts_int = int(ts)
     except ValueError:
-        raise ApiError(401, "signature_invalid")
+        raise ApiError(401, "signature_invalid") from None
     if abs(int(time.time()) - ts_int) > TIMESTAMP_WINDOW:
         raise ApiError(401, "signature_invalid", "timestamp di luar jendela 300 detik")
     try:
         body_text = raw.decode()
     except UnicodeDecodeError:
-        raise ApiError(401, "signature_invalid")
+        raise ApiError(401, "signature_invalid") from None
     canonical = f"{ts}\n{method}\n{path}\n{body_text}"
     expected = hmac.new(device["secret"], canonical.encode(), hashlib.sha256).hexdigest()
     # Bandingkan sebagai bytes: compare_digest str menolak karakter
@@ -162,7 +162,7 @@ def auth_device(headers, method: str, path: str, raw: bytes):
             "VALUES (?,?,?)", (device_id, sig, db.now_ms()))
         db.conn().commit()
     except Exception:
-        raise ApiError(401, "signature_invalid", "replay terdeteksi")
+        raise ApiError(401, "signature_invalid", "replay terdeteksi") from None
     return device
 
 

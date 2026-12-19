@@ -104,6 +104,13 @@ describe("authDevice", () => {
     await fail(run(mk().tx, h), 401, "signature_invalid");
   });
 
+  it("header tanda tangan hilang: 401 signature_invalid tanpa INSERT", async () => {
+    const { tx, inserts } = mk();
+    const h = new Headers({ "x-kq-device": "d1", "x-kq-timestamp": String(NOW_S) });
+    await fail(run(tx, h), 401, "signature_invalid");
+    expect(inserts).toHaveLength(0);
+  });
+
   it("jendela 300 detik: 299 dan 300 lolos, 301 gagal (kedua arah)", async () => {
     for (const d of [299, 300, -299, -300]) {
       const ts = NOW_S - d;

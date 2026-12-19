@@ -1,0 +1,5 @@
+# Aturan ZAP baseline. Format: <id aturan><TAB><INFO|IGNORE|WARN|FAIL><TAB><alasan>
+# - INFO: temuan yang diterima. Tetap tampil di laporan dan TIDAK menggagalkan job.
+# - IGNORE: dibuang dari laporan. Hanya dengan alasan tertulis di kolom ketiga.
+# - WARN dan FAIL menggagalkan job (fail_action: true membuat exit code 2 ikut gagal).
+# Sengaja tanpa baris aturan sampai ada temuan nyata dari laporan ZAP pertama.

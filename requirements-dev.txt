@@ -1,0 +1,5 @@
+# Alat dev dan CI, dipatok persis. Pasang: pip install -r requirements-dev.txt
+ruff==0.17.8
+coverage==7.18.0
+pip-audit==2.10.1
+zizmor==1.33.1

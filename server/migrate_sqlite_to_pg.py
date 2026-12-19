@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
 def _lite_count(lite, t):
-    return lite.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]
+    return lite.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
 
 
 def main(argv: list[str]) -> int:
@@ -59,7 +59,7 @@ def main(argv: list[str]) -> int:
         ada = set(tabel_lite)
 
         # Tujuan harus kosong; salinan ke tabel berisi akan bentrok atau bercampur.
-        isi = {t: c.execute(f'SELECT COUNT(*) AS n FROM "{db.DB_SCHEMA}"."{t}"').fetchone()["n"]
+        isi = {t: c.execute(f'SELECT COUNT(*) AS n FROM "{db.DB_SCHEMA}"."{t}"').fetchone()["n"]  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                for t in tabel_pg}
         tidak_kosong = {t: n for t, n in isi.items() if n}
         if tidak_kosong:
@@ -93,24 +93,24 @@ def main(argv: list[str]) -> int:
                 cols = [r[1] for r in info if r[1] in cols_pg]
                 order = ", ".join(f'"{k}"' for k in pk) or "rowid"
                 # shortcut: fetchall per tabel, data produksi kecil; ganti ke batch bila membesar.
-                rows = lite.execute(f'SELECT {", ".join(chr(34) + k + chr(34) for k in cols)} '
+                rows = lite.execute(f'SELECT {", ".join(chr(34) + k + chr(34) for k in cols)} '  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                                     f'FROM "{t}" ORDER BY {order}').fetchall()
-                sql = (f'INSERT INTO "{db.DB_SCHEMA}"."{t}" ({", ".join(chr(34) + k + chr(34) for k in cols)}) '
+                sql = (f'INSERT INTO "{db.DB_SCHEMA}"."{t}" ({", ".join(chr(34) + k + chr(34) for k in cols)}) '  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                        f'VALUES ({", ".join(["%s"] * len(cols))})')
                 with c._raw.cursor() as cur:
                     cur.executemany(sql, rows)
 
             tabel_ini = "contact_messages (sequence)"
-            c.execute("SELECT setval(pg_get_serial_sequence(?, 'id'), "
+            c.execute("SELECT setval(pg_get_serial_sequence(?, 'id'), "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                       f'COALESCE(MAX(id),0)+1, false) FROM "{db.DB_SCHEMA}"."contact_messages"',
                       (f"{db.DB_SCHEMA}.contact_messages",))
 
-            n_pg = {t: c.execute(f'SELECT COUNT(*) AS n FROM "{db.DB_SCHEMA}"."{t}"').fetchone()["n"]
+            n_pg = {t: c.execute(f'SELECT COUNT(*) AS n FROM "{db.DB_SCHEMA}"."{t}"').fetchone()["n"]  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                     for t in tabel_pg}
             tabel_ini = "invoices (verifikasi)"
             inv_lite = (lite.execute("SELECT COALESCE(SUM(payable),0), COUNT(*) FILTER (WHERE status='paid') "
                                      "FROM invoices").fetchone() if "invoices" in ada else (0, 0))
-            r = c.execute(f'SELECT COALESCE(SUM(payable),0) AS s, COUNT(*) FILTER (WHERE status=\'paid\') AS p '
+            r = c.execute(f'SELECT COALESCE(SUM(payable),0) AS s, COUNT(*) FILTER (WHERE status=\'paid\') AS p '  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
                           f'FROM "{db.DB_SCHEMA}"."invoices"').fetchone()
             inv_pg = (int(r["s"]), r["p"])
         except (psycopg.Error, sqlite3.Error) as e:
