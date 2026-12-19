@@ -582,7 +582,13 @@ else:
     import threading
     import check_supabase
     check("check: daftar tabel aplikasi berisi 16 tabel", len(check_supabase.TABEL) == 16)
-    cs_url = PG_URL.replace("postgres@", "qris_app@", 1)
+    # URL qris_app dibangun dari bagian host:port saja: replace teks biasa
+    # salah kena sandi kalau URL berbentuk postgres:postgres@host (CI).
+    import secrets
+    from urllib.parse import urlsplit, urlunsplit
+    cs_sandi = secrets.token_hex(16)
+    _u = urlsplit(PG_URL)
+    cs_url = urlunsplit(_u._replace(netloc=f"qris_app:{cs_sandi}@{_u.netloc.rpartition('@')[2]}"))
     ROLES = ("anon", "authenticated", "qris_app")
 
     def cs_jalankan(url=cs_url, **extra):
@@ -613,7 +619,8 @@ else:
     try:
         for r in ROLES:
             if not adm.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (r,)).fetchone():
-                adm.execute(f"CREATE ROLE {r} " + ("LOGIN" if r == "qris_app" else "NOLOGIN"))
+                # cs_sandi hanya heksadesimal, aman disisipkan sebagai literal
+                adm.execute(f"CREATE ROLE {r} " + (f"LOGIN PASSWORD '{cs_sandi}'" if r == "qris_app" else "NOLOGIN"))
                 dibuat.append(r)
         adm.execute("DROP SCHEMA IF EXISTS test_check CASCADE")
         adm.execute("CREATE SCHEMA test_check AUTHORIZATION qris_app")
