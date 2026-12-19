@@ -35,6 +35,10 @@
 <pre data-lang="bash"><code>cp .env.example .env        # sesuaikan ALLOW_REGISTRATION bila perlu
 docker compose up -d --build</code></pre>
 <p>Buka <code>http://localhost:8791</code>. Berkas <code>docker-compose.yml</code> sengaja mengikat port hanya ke <code>127.0.0.1:8791</code>, jadi reverse proxy HTTPS menjadi satu-satunya pintu publik. Database dan backup tersimpan di volume <code>/data</code>.</p>
+<div class="callout note">
+<p class="callout-t">Upgrade dari versi lama</p>
+<p>Container sekarang berjalan sebagai user non-root (uid 10001). Volume <code>qris-data</code> buatan versi lama dimiliki root, jadi jalankan sekali setelah menarik pembaruan: <code>docker compose run --rm --no-deps --user 0 server chown -R 10001:10001 /data</code>, lalu <code>docker compose up -d --build</code>. Instalasi baru tidak perlu langkah ini.</p>
+</div>
 
 <h2>Tanpa Docker</h2>
 <pre data-lang="bash"><code>cd server

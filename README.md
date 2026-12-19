@@ -52,6 +52,17 @@ cp .env.example .env        # sesuaikan ALLOW_REGISTRATION
 docker compose up -d --build
 ```
 
+**Upgrade dari versi lama (sekali saja).** Image sekarang berjalan sebagai user
+non-root (uid 10001). Volume `qris-data` yang dibuat versi lama dimiliki root,
+sehingga server tidak bisa menulis `/data`. Setelah `git pull`, jalankan:
+
+```bash
+docker compose run --rm --no-deps --user 0 server chown -R 10001:10001 /data
+docker compose up -d --build
+```
+
+Instalasi baru tidak perlu langkah ini.
+
 Buka `http://localhost:8791`, daftar akun merchant, lalu:
 
 1. **QRIS**: tambahkan payload QRIS statis Anda (dari aplikasi merchant).

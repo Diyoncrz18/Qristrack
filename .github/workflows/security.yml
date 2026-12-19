@@ -140,6 +140,8 @@ jobs:
         with:
           target: http://localhost:18080
           rules_file_name: .github/zap-rules.tsv
+          # Aksi hanya meneruskan -c bila ada baris IGNORE; ini memastikan berkas selalu dipakai.
+          cmd_options: '-c .github/zap-rules.tsv'
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap-baseline-report
