@@ -1,0 +1,8 @@
+title = "QRISTrack gitleaks"
+
+[extend]
+useDefault = true
+
+# Tidak ada allowlist: pemindaian riwayat penuh bersih. Bila nanti ada nilai uji
+# palsu di server/test_*.py atau mcp/test_mcp.py yang terdeteksi, tambahkan
+# [[allowlists]] dengan regex nilai itu saja (bukan jalur folder).

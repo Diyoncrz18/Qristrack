@@ -1,0 +1,3 @@
+# Aturan ZAP baseline. Format: <id aturan><TAB><IGNORE|WARN|FAIL><TAB><alasan>
+# Sengaja kosong: tidak ada IGNORE sampai ada temuan nyata. Setiap IGNORE baru
+# wajib memuat alasan di kolom ketiga, dan WARN lebih diutamakan daripada IGNORE.
