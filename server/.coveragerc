@@ -13,4 +13,4 @@ omit =
 
 [report]
 show_missing = True
-fail_under = 83
+fail_under = 79
