@@ -1579,6 +1579,102 @@ try:
     check("tagihan: deskripsi lengkap di title tautan", "title='&lt;b&gt;tebal&lt;/b&gt;'" in h_c1)
     check("tagihan: penanda Uji di baris tanggal", "<span class='sub'><span class='badge'>Uji</span>" in h_c1)
 
+    # --- Paginasi daftar lain: notifikasi, log webhook, link bayar, perangkat ---
+    # 30 baris per daftar (> 25 per halaman). Pengiriman webhook berstatus
+    # failed agar worker tidak mencoba mengirimnya; perangkat dicabut agar
+    # tidak memicu notifikasi online/offline.
+    for _i in range(30):
+        _t_hal = _now_hal - (_i + 1) * 60000
+        testdb.execute(
+            "INSERT INTO events (id, merchant_id, pkg, title, text, received_at, amount, outcome)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (f"ev-hal-{_i:02d}", _mid_hal, "id.dana", "Uji halaman", f"Notifikasi halaman {_i}",
+             _t_hal, 1000 + _i, "unmatched" if _i % 2 else "ignored"))
+        testdb.execute(
+            "INSERT INTO webhook_deliveries (id, merchant_id, event_type, url, payload,"
+            " status, attempts, next_retry_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            (f"wh-hal-{_i:02d}", _mid_hal, "payment.paid", f"https://contoh.invalid/hal/{_i}",
+             "{}", "failed", 8, 0, _t_hal))
+        testdb.execute(
+            "INSERT INTO payment_links (id, merchant_id, slug, title, created_at)"
+            " VALUES (?,?,?,?,?)",
+            (f"ln-hal-{_i:02d}", _mid_hal, f"hal-uji-{_i:02d}", f"Link halaman {_i}", _t_hal))
+        testdb.execute(
+            "INSERT INTO devices (id, merchant_id, name, secret, paired_at, revoked)"
+            " VALUES (?,?,?,?,?,1)",
+            (f"dev-hal-{_i:02d}", _mid_hal, f"HP halaman {_i}", b"x" * 32, _t_hal))
+
+    def _halaman(base, params=""):
+        """Telusuri ?page=1.. sampai tidak ada tombol Berikutnya; kembalikan
+        daftar HTML per halaman."""
+        out = []
+        for _p in range(1, 11):
+            q = "&".join(x for x in (params, f"page={_p}" if _p > 1 else "") if x)
+            _st, _h = req("GET", base + ("?" + q if q else ""))
+            out.append((_st, _h))
+            if ">Berikutnya</a>" not in _h:
+                break
+        return out
+
+    for _nama, _base, _pola, _label in (
+            ("notifikasi", "/events", r"Notifikasi halaman (\d+)<", "Halaman notifikasi"),
+            ("log webhook", "/webhooks", r"contoh\.invalid/hal/(\d+)<", "Halaman log webhook"),
+            ("link bayar", "/links", r">Link halaman (\d+)<", "Halaman link bayar"),
+            ("perangkat", "/devices", r"HP halaman (\d+)<", "Halaman perangkat")):
+        _pgs = _halaman(_base)
+        _ids = [int(x) for _st, _h in _pgs for x in re.findall(_pola, _h)]
+        check(f"{_nama}: semua halaman 200", all(_st == 200 for _st, _h in _pgs))
+        check(f"{_nama}: lebih dari satu halaman", len(_pgs) >= 2, str(len(_pgs)))
+        check(f"{_nama}: tiap baris uji muncul tepat sekali",
+              sorted(_ids) == list(range(30)), str(sorted(_ids)))
+        check(f"{_nama}: pager berlabel", f'aria-label="{_label}"' in _pgs[0][1])
+        check(f"{_nama}: halaman 1 menaut ke halaman 2", f"href='{_base}?page=2'>Berikutnya" in _pgs[0][1])
+        check(f"{_nama}: halaman 2 kembali ke halaman 1",
+              f"href='{_base}'>Sebelumnya" in _pgs[1][1] and "Halaman 2" in _pgs[1][1])
+        _st99, _h99 = req("GET", _base + "?page=99")
+        check(f"{_nama}: halaman lewat akhir kosong dan menaut ke halaman 1",
+              _st99 == 200 and "Halaman ini kosong" in _h99
+              and f"href='{_base}'>Kembali ke halaman 1" in _h99)
+        _sta, _ha = req("GET", _base + "?page=abc")
+        check(f"{_nama}: page bukan angka = halaman 1",
+              _sta == 200 and re.findall(_pola, _ha) == re.findall(_pola, _pgs[0][1]))
+
+    for _nama, _base in (("notifikasi", "/events"), ("log webhook", "/webhooks"),
+                         ("link bayar", "/links")):
+        _, _h1 = req("GET", _base)
+        check(f"{_nama}: halaman 1 berisi 25 baris", _h1.count("<tr><td>") == 25,
+              str(_h1.count("<tr><td>")))
+
+    _ev_un = _halaman("/events", "filter=unmatched")
+    _ids_un = [int(x) for _st, _h in _ev_un
+               for x in re.findall(r"Notifikasi halaman (\d+)<", _h)]
+    check("notifikasi: filter belum cocok tetap terfilter di semua halaman",
+          sorted(_ids_un) == list(range(1, 30, 2)), str(sorted(_ids_un)))
+    _, _h_un99 = req("GET", "/events?filter=unmatched&page=99")
+    check("notifikasi: halaman kosong terfilter menaut ke halaman 1 terfilter",
+          "href='/events?filter=unmatched'>Kembali ke halaman 1" in _h_un99)
+
+    _aktif = testdb.query("SELECT COUNT(*) AS n FROM devices WHERE merchant_id=? AND revoked=0",
+                          (_mid_hal,))[0]["n"]
+    _dev_pgs = _halaman("/devices")
+    if _aktif:
+        check("perangkat: halaman berikut tanpa keadaan kosong palsu",
+              all("Belum ada HP terhubung" not in _h and "Cara menghubungkan HP" not in _h
+                  for _st, _h in _dev_pgs[1:]))
+    _, _dev_json = req("GET", "/devices?format=json")
+    check("perangkat: JSON tetap memuat semua perangkat",
+          sum(1 for d in json.loads(_dev_json)["devices"] if d["id"].startswith("dev-hal-")) == 30)
+
+    _st_ln, _h_ln = req("POST", "/links", {"csrf": csrf_from(req("GET", "/links")[1]),
+                                           "title": "Tanpa slug", "slug": ""})
+    check("link bayar: formulir gagal tetap menampilkan halaman 1 dan pager",
+          _st_ln == 400 and _h_ln.count("<tr><td>") == 25
+          and "href='/links?page=2'>Berikutnya" in _h_ln)
+
+    for _tbl, _pre in (("events", "ev-hal-"), ("webhook_deliveries", "wh-hal-"),
+                       ("payment_links", "ln-hal-"), ("devices", "dev-hal-")):
+        testdb.execute(f"DELETE FROM {_tbl} WHERE id LIKE ?", (_pre + "%",))  # noqa: S608 nama tabel dari kode
+
     import templates as _tpl_tgl  # noqa: E402
     from datetime import datetime as _dt
     _ms_lama = int(_dt(2020, 12, 18, 12, 0, tzinfo=_tpl_tgl.WIB).timestamp() * 1000)

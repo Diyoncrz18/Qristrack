@@ -1057,6 +1057,32 @@ def _empty_state(icon: str, title: str, desc: str, href: str = "",
     return (f"<div class='empty'><span class='e-ico'>{icon}</span>"
             f"<h3>{title}</h3><p>{desc}</p>{btn}</div>")
 
+
+def _page_href(base: str, params: str, p: int) -> str:
+    """Tautan ke halaman p. `params` = query lain tanpa page, sudah aman HTML
+    (pemisah &amp;); halaman 1 tidak memakai ?page=."""
+    q = params + (("&amp;" if params else "") + f"page={p}" if p > 1 else "")
+    return base + ("?" + q if q else "")
+
+
+def _pager(base: str, params: str, page: int, has_next: bool, label: str) -> str:
+    """Navigasi Sebelumnya/Berikutnya; kosong bila semua muat satu halaman."""
+    if not (page > 1 or has_next):
+        return ""
+    return (f"<nav class=\"pager\" aria-label=\"{label}\"><span>Halaman {page}</span><span>"
+            + (f"<a class='btn ghost sm' href='{_page_href(base, params, page - 1)}'>Sebelumnya</a> "
+               if page > 1 else "")
+            + (f"<a class='btn ghost sm' href='{_page_href(base, params, page + 1)}'>Berikutnya</a>"
+               if has_next else "")
+            + "</span></nav>")
+
+
+def _empty_page(icon: str, what: str, base: str, params: str = "") -> str:
+    """Halaman di luar jangkauan (mis. ?page=99): arahkan kembali ke halaman 1."""
+    return _empty_state(icon, "Halaman ini kosong",
+                        f"Tidak ada {what} lagi di halaman ini.",
+                        _page_href(base, params, 1), "Kembali ke halaman 1")
+
 _DRAWER_JS = (
     "<script>var qrisDrawerTrigger=null;"
     "function qrisDrawerFocusables(d){"
@@ -1876,25 +1902,14 @@ def invoices_page(session, invoices: list, status: str | None = None,
         for v, label in (("", "Semua"), ("pending", "Menunggu"), ("paid", "Lunas"),
                          ("expired", "Kedaluwarsa"), ("cancelled", "Dibatalkan")))
 
-    def link(p: int) -> str:
-        q = (f"status={status}" if status else "") + (
-            ("&amp;" if status else "") + f"page={p}" if p > 1 else "")
-        return "/invoices" + ("?" + q if q else "")
-
-    pager = ""
-    if page > 1 or has_next:
-        pager = (f"<nav class=\"pager\" aria-label=\"Halaman tagihan\"><span>Halaman {page}</span><span>"
-                 + (f"<a class='btn ghost sm' href='{link(page - 1)}'>Sebelumnya</a> " if page > 1 else "")
-                 + (f"<a class='btn ghost sm' href='{link(page + 1)}'>Berikutnya</a>" if has_next else "")
-                 + "</span></nav>")
+    params = f"status={status}" if status else ""
+    pager = _pager("/invoices", params, page, has_next, "Halaman tagihan")
     if invoices:
         body = ("<table><tr><th scope=\"col\">Tagihan</th><th scope=\"col\" class=\"num\">Total bayar</th>"
                 "<th scope=\"col\">Status</th></tr>"
                 + "".join(_invoice_row(i) for i in invoices) + "</table>")
     elif total and page > 1:
-        body = _empty_state(_ICON_LIST, "Halaman ini kosong",
-                            "Tidak ada tagihan lagi di halaman ini.",
-                            link(1), "Kembali ke halaman 1")
+        body = _empty_page(_ICON_LIST, "tagihan", "/invoices", params)
     elif total:
         body = _empty_state(_ICON_LIST, "Tidak ada tagihan di sini",
                             "Belum ada tagihan dengan status ini.",
@@ -2180,11 +2195,14 @@ def _online_summary(online: int, active: int) -> str:
 
 
 def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
-                 pair_link: str = "", pair_ttl: int = 900) -> str:
-    active = [d for d in devices if not d["revoked"]]
-    revoked = [d for d in devices if d["revoked"]]
-    online = sum(device_state(d) == "online" for d in active)
-    head_badge = _online_summary(online, len(active))
+                 pair_link: str = "", pair_ttl: int = 900, page: int = 1,
+                 shown: list | None = None, has_next: bool = False) -> str:
+    all_active = [d for d in devices if not d["revoked"]]
+    online = sum(device_state(d) == "online" for d in all_active)
+    head_badge = _online_summary(online, len(all_active))
+    shown = devices if shown is None else shown
+    active = [d for d in shown if not d["revoked"]]
+    revoked = [d for d in shown if d["revoked"]]
     head_action = "" if pair_code else (
         f'<form method="post" action="/devices/pair-code" class="card-h-actions">'
         f"{csrf_input(session)}<button class='btn sm' type='submit'>+ Hubungkan HP</button></form>")
@@ -2193,6 +2211,10 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
     if active:
         body = ("<table>" + th_row
                 + "".join(_device_row(session, d) for d in active) + "</table>")
+    elif page > 1 and not shown:
+        body = _empty_page(_ICON_PHONE, "HP", "/devices")
+    elif all_active:
+        body = ""  # HP aktif ada di halaman sebelumnya; di sini tinggal yang dicabut
     else:
         body = _empty_state(
             _ICON_PHONE, "Belum ada HP terhubung",
@@ -2204,7 +2226,8 @@ def devices_page(session, devices: list, pair_code: str = "", ok: str = "",
         body += (f"<details class='dev-revoked'><summary>HP dicabut ({len(revoked)})</summary>"
                  "<table>" + th_row
                  + "".join(_device_row(session, d) for d in revoked) + "</table></details>")
-    steps = "" if pair_code or active else f"""
+    body += _pager("/devices", "", page, has_next, "Halaman perangkat")
+    steps = "" if pair_code or all_active else f"""
 <section class="card"><div class="card-h"><h3>{_ICON_LIST}Cara menghubungkan HP</h3></div>
 <p class="muted card-sub">Cukup sekali untuk tiap HP. Setelah terhubung, aplikasi mengirim
 heartbeat ke server tiap ±3 menit.</p>
@@ -2287,7 +2310,8 @@ pembayaran tidak terdeteksi sampai HP online lagi. Status di halaman ini diperba
 
 
 def events_page(session, events: list, pending_invoices: list | None = None,
-                only_unmatched: bool = False) -> str:
+                only_unmatched: bool = False, page: int = 1,
+                has_next: bool = False) -> str:
     pending_invoices = pending_invoices or []
     rows = ""
     for e in events:
@@ -2317,10 +2341,13 @@ def events_page(session, events: list, pending_invoices: list | None = None,
                   "terbaca dan tercocokkan." if only_unmatched else
                   "Notifikasi akan muncul di sini setelah HP listener terhubung "
                   "dan ada pembayaran masuk ke QRIS Anda.")
+    params = "filter=unmatched" if only_unmatched else ""
     body = (f"<table><tr><th scope=\"col\">Diterima</th><th scope=\"col\">Aplikasi</th>"
             f"<th scope=\"col\">Isi</th><th scope=\"col\">Nominal</th>"
             f"<th scope=\"col\">Hasil</th><th scope=\"col\"></th></tr>{rows}</table>"
-            if rows else _empty_state(_ICON_BELL, "Belum ada notifikasi", empty_desc))
+            if rows else _empty_page(_ICON_BELL, "notifikasi", "/events", params)
+            if page > 1 else _empty_state(_ICON_BELL, "Belum ada notifikasi", empty_desc))
+    body += _pager("/events", params, page, has_next, "Halaman notifikasi")
     cur_all = "" if only_unmatched else " aria-current=\"page\""
     cur_un = " aria-current=\"page\"" if only_unmatched else ""
     filter_html = (f"<p class='filter'><a href='/events'{cur_all}>Semua</a> · "
@@ -2982,7 +3009,8 @@ def webhook_diagnosis(row) -> str:
     return f"HTTP {code}"
 
 
-def webhook_log_page(session, deliveries: list) -> str:
+def webhook_log_page(session, deliveries: list, page: int = 1,
+                     has_next: bool = False) -> str:
     rows = "".join(
         f"<tr><td>{ts(d['created_at'])}</td><td>{esc(d['event_type'])}</td>"
         f"<td><code>{esc(d['url'])}</code></td><td>{status_badge(d['status'])}</td>"
@@ -2994,11 +3022,13 @@ def webhook_log_page(session, deliveries: list) -> str:
             f"<th scope=\"col\">URL</th><th scope=\"col\">Status</th>"
             f"<th scope=\"col\">Percobaan</th><th scope=\"col\">Diagnosis</th>"
             f"<th scope=\"col\"></th></tr>{rows}</table>"
-            if rows else _empty_state(
+            if rows else _empty_page(_ICON_HOOK, "pengiriman", "/webhooks")
+            if page > 1 else _empty_state(
                 _ICON_HOOK, "Belum ada pengiriman webhook",
                 "Pengiriman akan tercatat di sini setelah Anda menambahkan "
                 "endpoint webhook di Pengaturan dan ada pembayaran lunas.",
                 "/settings/webhook", "Atur webhook"))
+    body += _pager("/webhooks", "", page, has_next, "Halaman log webhook")
     return layout("Log Webhook", session, f"""
 <div class="card"><h2>Log Pengiriman Webhook</h2>
 <p class="muted">Webhook adalah pemberitahuan otomatis dari server ini ke sistem
@@ -3086,7 +3116,8 @@ button,.btn{{background:{esc(brand_color)};color:{_text_on(brand_color)}}}</styl
 </div></main></body></html>"""
 
 
-def links_page(session, links: list, base_url: str, error: str = "") -> str:
+def links_page(session, links: list, base_url: str, error: str = "",
+               page: int = 1, has_next: bool = False) -> str:
     rows = ""
     for link in links:
         state = active_badge(link["active"])
@@ -3106,10 +3137,12 @@ def links_page(session, links: list, base_url: str, error: str = "") -> str:
     body = (f"<table><tr><th scope=\"col\">Judul</th><th scope=\"col\">URL</th>"
             f"<th scope=\"col\">Nominal</th><th scope=\"col\">Status</th>"
             f"<th scope=\"col\"></th></tr>{rows}</table>"
-            if rows else _empty_state(
+            if rows else _empty_page(_ICON_LINK, "link bayar", "/links")
+            if page > 1 else _empty_state(
                 _ICON_LINK, "Belum ada link bayar",
                 "Buat link pertama Anda di formulir bawah, lalu bagikan tautannya "
                 "di WhatsApp atau media sosial — pembeli tinggal membuka dan membayar."))
+    body += _pager("/links", "", page, has_next, "Halaman link bayar")
     return layout("Link Bayar", session, f"""
 <div class="card"><h2>Link Bayar</h2>{flash(error)}
 <p class="muted">Link bayar adalah tautan yang bisa Anda bagikan di WhatsApp,
