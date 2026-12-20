@@ -36,6 +36,7 @@ import id.qrislistener.app.Prefs
 import id.qrislistener.app.R
 import id.qrislistener.app.api.Discovery
 import id.qrislistener.app.ui.components.AppHeader
+import id.qrislistener.app.ui.status.StatusScreen
 import id.qrislistener.app.ui.theme.LocalQrisTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -136,7 +137,7 @@ fun AppRoot(
         ) {
             // Interim slots: Tasks 5, 7 and 8 replace each legacy piece.
             when (nav.tab) {
-                Tab.STATUS -> LegacyStatusTab(prefs)
+                Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
                 Tab.CHECK -> LegacyCheckTab(prefs, pendingCheckAmount, onConsumeCheckAmount)
                 Tab.SETTINGS -> LegacySettingsTab(prefs, onUnpair = {
                     unpairNote = "Perangkat diputuskan dari server."
