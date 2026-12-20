@@ -1,15 +1,9 @@
 version: 2
 updates:
+  # Entri pip di / juga memindai subfolder, jadi server/requirements.txt sudah
+  # tercakup di sini. Entri /server terpisah hanya membuat PR kembar.
   - package-ecosystem: pip
     directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    groups:
-      minor-dan-patch:
-        update-types: [minor, patch]
-  - package-ecosystem: pip
-    directory: /server
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
