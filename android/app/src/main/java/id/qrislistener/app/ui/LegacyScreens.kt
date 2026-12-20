@@ -38,8 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,31 +73,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URLDecoder
-
-@Composable
-internal fun QrisTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val scheme = if (dark) {
-        darkColorScheme(
-            primary = Color(0xFF60A5FA),
-            onPrimary = Color(0xFF0B1220),
-            background = Color(0xFF0F1115),
-            surface = Color(0xFF171B21),
-            onBackground = Color(0xFFF3F4F6),
-            onSurface = Color(0xFFF3F4F6),
-        )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF1D4ED8),
-            onPrimary = Color(0xFFFFFFFF),
-            background = Color(0xFFF8F9FA),
-            surface = Color(0xFFFFFFFF),
-            onBackground = Color(0xFF111827),
-            onSurface = Color(0xFF111827),
-        )
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
-}
 
 internal fun okColor(dark: Boolean) = if (dark) Color(0xFF4ADE80) else Color(0xFF15803D)
 internal fun warnColor(dark: Boolean) = if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)

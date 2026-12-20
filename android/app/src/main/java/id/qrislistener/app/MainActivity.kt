@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.google.zxing.integration.android.IntentIntegrator
 import id.qrislistener.app.ui.AppScreen
-import id.qrislistener.app.ui.QrisTheme
+import id.qrislistener.app.ui.theme.QrisTheme
 
 class MainActivity : ComponentActivity() {
 
