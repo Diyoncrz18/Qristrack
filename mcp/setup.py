@@ -105,7 +105,11 @@ def main() -> None:
     simpan = ask("\nSimpan konfigurasi ini ke file? (y/n)", "n")
     if simpan.lower() == "y":
         path = ask("Nama file", os.path.join(HERE, "mcp-config.json"))
-        with open(path, "w") as f:
+        # Berkas memuat API key: buat dengan izin 0600 (hanya pemilik), bukan bawaan umask.
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        if hasattr(os, "fchmod"):  # berkas lama tidak ikut mode 0600 dari os.open
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w") as f:
             f.write(config_text + "\n")
         print(f"Tersimpan ke {path}")
 
