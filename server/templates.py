@@ -931,6 +931,17 @@ _COUNTER_ART = (
 )
 
 
+def _wrap_tables(html: str) -> str:
+    """Bungkus tiap <table> polos sampai </table> pertama sesudahnya dengan
+    div.table-wrap. Sama dengan re.sub(r"<table>(.*?)</table>", ...) tetapi
+    linear: regex malas itu kuadratik pada banyak <table> tanpa penutup."""
+    out, i = [], 0
+    while (s := html.find("<table>", i)) != -1 and (e := html.find("</table>", s + 7)) != -1:
+        out += [html[i:s], "<div class='table-wrap'>", html[s:e + 8], "</div>"]
+        i = e + 8
+    out.append(html[i:])
+    return "".join(out)
+
 def _greeting(now=None) -> str:
     """Sapaan menurut jam WIB."""
     h = (now or datetime.now(WIB)).hour
@@ -1236,9 +1247,7 @@ def layout(title: str, session, content: str, allow_register: bool = True,
     # Tabel digeser di wadahnya sendiri agar teks kartu tidak ikut bergeser.
     # Hanya <table> polos yang dibungkus, berpasangan dengan penutupnya:
     # tabel ber-class (grafik, rincian) tidak boleh menyisakan </div> liar.
-    content = re.sub(r"<table>(.*?)</table>",
-                     r"<div class='table-wrap'><table>\1</table></div>",
-                     content, flags=re.S)
+    content = _wrap_tables(content)
     # Meta description + OpenGraph hanya untuk halaman publik yang
     # menyediakan deskripsi (landing/kontak/login/register): pratinjau
     # tautan dan hasil pencarian tidak lagi polos.

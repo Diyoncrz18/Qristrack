@@ -1075,6 +1075,20 @@ try:
     _svc.cancel_invoice(_mid, _inv3["id"])
     check("invoice cancelled tetap ditolak mark-paid",
           not _svc.mark_invoice_paid(_mid, _inv3["id"], None))
+    # Rute HTTP tandai lunas: Location dibentuk dari id di DB, id asing 404.
+    _inv4 = _svc.create_invoice(_mid, 82000)
+    _, html_text = req("GET", f"/invoices/{_inv4['id']}")
+    _ck = "; ".join(f"{k.name}={k.value}" for k in jar)
+    status, hdrs, _ = raw_req("POST", f"/invoices/{_inv4['id']}/mark-paid",
+                              {"csrf": csrf_from(html_text)}, {"Cookie": _ck})
+    check("POST mark-paid: 303 ke halaman tagihan dari id di DB",
+          status == 303 and hdrs.get("location") == f"/invoices/{_inv4['id']}"
+          and _c.execute("SELECT status FROM invoices WHERE id=?",
+                         (_inv4["id"],)).fetchone()["status"] == "paid",
+          f"{status} {hdrs.get('location')}")
+    status, _, _ = raw_req("POST", "/invoices/tidak-ada/mark-paid",
+                           {"csrf": csrf_from(html_text)}, {"Cookie": _ck})
+    check("POST mark-paid id asing: 404, tanpa redirect", status == 404, str(status))
     _ev3 = str(uuid.uuid4())
     _c.execute(
         "INSERT INTO events (id, merchant_id, pkg, title, text, "

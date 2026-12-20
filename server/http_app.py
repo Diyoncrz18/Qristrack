@@ -1856,8 +1856,13 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/invoices/") and path.endswith("/mark-paid") and method == "POST":
             form = self._form(raw)
             self._check_csrf(session, form)
-            services.mark_invoice_paid(mid, path.split("/")[2], None)
-            return self._redirect(f"/invoices/{path.split('/')[2]}")
+            row = c.execute("SELECT id FROM invoices WHERE id=? AND merchant_id=?",
+                            (path.split("/")[2], mid)).fetchone()
+            if row is None:
+                raise ApiError(404, "invoice_not_found", "Tagihan tidak ditemukan.")
+            services.mark_invoice_paid(mid, row["id"], None)
+            # Location dari id di DB, bukan potongan URL: header tidak memuat input mentah.
+            return self._redirect(f"/invoices/{row['id']}")
 
         if path == "/qris" and method == "GET":
             rows = c.execute(
