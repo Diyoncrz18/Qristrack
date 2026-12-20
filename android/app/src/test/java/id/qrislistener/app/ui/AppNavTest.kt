@@ -15,4 +15,12 @@ class AppNavTest {
         assertEquals(NavState(Tab.STATUS, SubScreen.PERMISSIONS), NavState(Tab.STATUS).open(SubScreen.PERMISSIONS))
     @Test fun incomingCheck_opensCheckTab_fromSubScreen() =
         assertEquals(NavState(Tab.CHECK), NavState(Tab.SETTINGS, SubScreen.MERCHANT_APPS).forIncomingCheck())
+
+    @Test fun saver_roundTrips() {
+        val scope = androidx.compose.runtime.saveable.SaverScope { true }
+        for (s in listOf(NavState(), NavState(Tab.SETTINGS, SubScreen.DISCOVERY), NavState(Tab.CHECK))) {
+            val saved = with(NavStateSaver) { scope.save(s) }!!
+            assertEquals(s, NavStateSaver.restore(saved))
+        }
+    }
 }

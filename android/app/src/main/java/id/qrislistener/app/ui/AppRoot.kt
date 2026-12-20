@@ -1,0 +1,148 @@
+package id.qrislistener.app.ui
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import id.qrislistener.app.Prefs
+import id.qrislistener.app.R
+import id.qrislistener.app.api.Discovery
+import id.qrislistener.app.ui.components.AppHeader
+import id.qrislistener.app.ui.theme.LocalQrisTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun AppRoot(
+    scannedText: String?,
+    deepLink: Uri?,
+    pendingCheckAmount: Long?,
+    onConsumeCheckAmount: () -> Unit,
+    onScan: () -> Unit,
+    onConsumeScan: () -> Unit,
+) {
+    val context = LocalContext.current
+    val prefs = remember { Prefs(context) }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var paired by remember { mutableStateOf(prefs.isPaired) }
+    var unpairNote by remember { mutableStateOf("") }
+    var nav by rememberSaveable(stateSaver = NavStateSaver) { mutableStateOf(NavState()) }
+
+    // Unpaired: LegacyUnpaired does its own discovery refresh.
+    LaunchedEffect(Unit) {
+        if (paired) withContext(Dispatchers.IO) { runCatching { Discovery.refresh(prefs, force = true) } }
+    }
+
+    LaunchedEffect(pendingCheckAmount, paired) {
+        if (paired && pendingCheckAmount != null) nav = nav.forIncomingCheck()
+    }
+
+    // QR or pairing link arriving while already paired is dropped.
+    LaunchedEffect(scannedText, deepLink, paired) {
+        if (paired && (scannedText != null || deepLink != null)) onConsumeScan()
+    }
+
+    if (!paired) {
+        LegacyUnpaired(
+            prefs = prefs,
+            initialStatus = unpairNote,
+            scannedText = scannedText,
+            deepLink = deepLink,
+            onScan = onScan,
+            onConsumeScan = onConsumeScan,
+            onPaired = { name ->
+                nav = NavState()
+                paired = true
+                scope.launch { snackbar.showSnackbar("Terhubung sebagai \"$name\".") }
+            },
+        )
+        return
+    }
+
+    BackHandler(enabled = nav.back() != null) { nav = nav.back()!! }
+
+    val t = LocalQrisTokens.current
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { AppHeader(prefs.deviceName) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            Column {
+                HorizontalDivider(thickness = 1.dp, color = t.line)
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    val items = listOf(
+                        Triple(Tab.STATUS, "Status", R.drawable.ic_tab_status),
+                        Triple(Tab.CHECK, "Cek nominal", R.drawable.ic_tab_check),
+                        Triple(Tab.SETTINGS, "Pengaturan", R.drawable.ic_tab_settings),
+                    )
+                    items.forEach { (tab, label, icon) ->
+                        NavigationBarItem(
+                            selected = nav.tab == tab,
+                            onClick = { nav = nav.openTab(tab) },
+                            icon = { Icon(painterResource(icon), contentDescription = null) },
+                            label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = t.ink2,
+                                unselectedTextColor = t.ink2,
+                                indicatorColor = t.surface2,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Interim slots: Tasks 5, 7 and 8 replace each legacy piece.
+            when (nav.tab) {
+                Tab.STATUS -> LegacyStatusTab(prefs)
+                Tab.CHECK -> LegacyCheckTab(prefs, pendingCheckAmount, onConsumeCheckAmount)
+                Tab.SETTINGS -> LegacySettingsTab(prefs, onUnpair = {
+                    unpairNote = "Perangkat diputuskan dari server."
+                    paired = false
+                })
+            }
+        }
+    }
+}

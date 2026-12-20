@@ -8,13 +8,14 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.google.zxing.integration.android.IntentIntegrator
-import id.qrislistener.app.ui.AppScreen
+import id.qrislistener.app.ui.AppRoot
 import id.qrislistener.app.ui.theme.QrisTheme
 
 class MainActivity : ComponentActivity() {
@@ -41,9 +42,10 @@ class MainActivity : ComponentActivity() {
         ) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        enableEdgeToEdge()
         setContent {
             QrisTheme {
-                AppScreen(
+                AppRoot(
                     scannedText = scannedText,
                     deepLink = deepLink,
                     pendingCheckAmount = pendingCheckAmount,

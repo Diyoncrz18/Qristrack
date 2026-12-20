@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -102,22 +103,21 @@ internal fun parsePairInput(raw: String): PairInput? {
 }
 
 @Composable
-internal fun AppScreen(
+internal fun LegacyUnpaired(
+    prefs: Prefs,
+    initialStatus: String,
     scannedText: String?,
     deepLink: Uri?,
-    pendingCheckAmount: Long?,
-    onConsumeCheckAmount: () -> Unit,
     onScan: () -> Unit,
     onConsumeScan: () -> Unit,
+    onPaired: (deviceName: String) -> Unit,
 ) {
     val context = LocalContext.current
-    val prefs = remember { Prefs(context) }
-    var paired by remember { mutableStateOf(prefs.isPaired) }
     var serverUrl by rememberSaveable { mutableStateOf(prefs.api ?: "https://") }
     var discoveryUrl by rememberSaveable { mutableStateOf(prefs.discoveryUrl ?: "") }
     var code by rememberSaveable { mutableStateOf("") }
     var deviceName by rememberSaveable { mutableStateOf(Build.MODEL ?: "HP Kasir") }
-    var status by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(initialStatus) }
     var statusIsError by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -150,6 +150,7 @@ internal fun AppScreen(
     Column(
         Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -185,86 +186,68 @@ internal fun AppScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (!paired) {
-            PairingCard(
-                serverUrl = serverUrl,
-                onServerUrlChange = { serverUrl = it },
-                code = code,
-                onCodeChange = { code = it },
-                deviceName = deviceName,
-                onDeviceNameChange = { deviceName = it },
-                discoveryUrl = discoveryUrl,
-                onDiscoveryUrlChange = { discoveryUrl = it },
-                busy = busy,
-                onScan = onScan,
-                onConnect = {
-                    val parsed = parsePairInput(code)
-                    val finalCode = parsed?.code ?: code.trim()
-                    val finalApi = (parsed?.api ?: serverUrl).trim().trimEnd('/')
-                    when {
-                        finalCode.isBlank() -> {
-                            status = "Isi kode pairing dulu, atau pindai QR dari dashboard."
-                            statusIsError = true
-                        }
-                        parsed == null && code.contains("://") -> {
-                            status = "QR tidak dikenali sebagai kode pairing. " +
-                                "Pastikan QR berasal dari menu Perangkat di " +
-                                "dashboard server Anda."
-                            statusIsError = true
-                        }
-                        !finalApi.startsWith("https://") -> {
-                            status = "Alamat server harus diawali https://"
-                            statusIsError = true
-                        }
-                        else -> {
-                            busy = true
-                            status = "Menghubungkan ke server…"
-                            statusIsError = false
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val api = ApiClient(context, prefs)
-                                        val r = api.pair(finalApi, finalCode, deviceName)
-                                        prefs.savePairing(
-                                            finalApi, r.deviceId, deviceName,
-                                            r.secret, r.config
-                                        )
-                                        prefs.discoveryUrl =
-                                            (parsed?.discovery ?: discoveryUrl)
-                                                .trim().ifBlank { null }
-                                        WorkScheduler.enqueueSend(context)
-                                        r.deviceId
-                                    }
+        PairingCard(
+            serverUrl = serverUrl,
+            onServerUrlChange = { serverUrl = it },
+            code = code,
+            onCodeChange = { code = it },
+            deviceName = deviceName,
+            onDeviceNameChange = { deviceName = it },
+            discoveryUrl = discoveryUrl,
+            onDiscoveryUrlChange = { discoveryUrl = it },
+            busy = busy,
+            onScan = onScan,
+            onConnect = {
+                val parsed = parsePairInput(code)
+                val finalCode = parsed?.code ?: code.trim()
+                val finalApi = (parsed?.api ?: serverUrl).trim().trimEnd('/')
+                when {
+                    finalCode.isBlank() -> {
+                        status = "Isi kode pairing dulu, atau pindai QR dari dashboard."
+                        statusIsError = true
+                    }
+                    parsed == null && code.contains("://") -> {
+                        status = "QR tidak dikenali sebagai kode pairing. " +
+                            "Pastikan QR berasal dari menu Perangkat di " +
+                            "dashboard server Anda."
+                        statusIsError = true
+                    }
+                    !finalApi.startsWith("https://") -> {
+                        status = "Alamat server harus diawali https://"
+                        statusIsError = true
+                    }
+                    else -> {
+                        busy = true
+                        status = "Menghubungkan ke server…"
+                        statusIsError = false
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val api = ApiClient(context, prefs)
+                                    val r = api.pair(finalApi, finalCode, deviceName)
+                                    prefs.savePairing(
+                                        finalApi, r.deviceId, deviceName,
+                                        r.secret, r.config
+                                    )
+                                    prefs.discoveryUrl =
+                                        (parsed?.discovery ?: discoveryUrl)
+                                            .trim().ifBlank { null }
+                                    WorkScheduler.enqueueSend(context)
+                                    r.deviceId
                                 }
-                                result.onSuccess {
-                                    paired = true
-                                    status = "Terhubung sebagai \"$deviceName\". " +
-                                        "Sekarang aktifkan akses notifikasi di " +
-                                        "bagian Izin & Kesehatan HP."
-                                    statusIsError = false
-                                }.onFailure { e ->
-                                    status = friendlyError(e)
-                                    statusIsError = true
-                                }
-                                busy = false
                             }
+                            result.onSuccess {
+                                onPaired(deviceName)
+                            }.onFailure { e ->
+                                status = friendlyError(e)
+                                statusIsError = true
+                            }
+                            busy = false
                         }
                     }
                 }
-            )
-        } else {
-            StatusSection(
-                prefs,
-                pendingCheckAmount = pendingCheckAmount,
-                onConsumeCheckAmount = onConsumeCheckAmount,
-                onUnpair = {
-                    paired = false
-                    status = "Perangkat diputuskan dari server."
-                    statusIsError = false
-                }
-            )
-        }
-
+            }
+        )
         AnimatedVisibility(visible = status.isNotEmpty()) {
             Text(
                 status,
@@ -389,14 +372,8 @@ internal fun PairingCard(
 }
 
 @Composable
-internal fun StatusSection(
-    prefs: Prefs,
-    pendingCheckAmount: Long?,
-    onConsumeCheckAmount: () -> Unit,
-    onUnpair: () -> Unit,
-) {
+internal fun LegacyStatusTab(prefs: Prefs) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val dark = isSystemInDarkTheme()
     var queueCount by remember { mutableStateOf(0) }
     var lastOkAt by remember { mutableStateOf(prefs.lastOkAt) }
@@ -405,27 +382,12 @@ internal fun StatusSection(
     var dropped by remember { mutableStateOf(prefs.dropped) }
     var serverShown by remember { mutableStateOf(prefs.api ?: "-") }
     var accessOn by remember { mutableStateOf(HealthChecks.notificationAccessEnabled(context)) }
-    var speakPaid by remember { mutableStateOf(prefs.speakPaid) }
-    var speakUnmatched by remember { mutableStateOf(prefs.speakUnmatched) }
-    var enabledApps by remember { mutableStateOf(prefs.enabledApps) }
-    var checkAmount by rememberSaveable { mutableStateOf("") }
-    var checkResult by remember { mutableStateOf("") }
-    var checkBusy by remember { mutableStateOf(false) }
     var heartbeatBusy by remember { mutableStateOf(false) }
     var heartbeatResult by remember { mutableStateOf("") }
-    var showUnpairDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // Tick waktu yang diperbarui polling: memaksa hero & teks relatif
     // dihitung ulang tiap 10 detik walau nilai lain tidak berubah.
     var nowTick by remember { mutableStateOf(System.currentTimeMillis()) }
-
-    // Nominal dari notifikasi "Pembayaran belum cocok" yang diketuk:
-    // isi field Cek Nominal otomatis, lalu tandai sudah dikonsumsi.
-    LaunchedEffect(pendingCheckAmount) {
-        pendingCheckAmount?.let {
-            checkAmount = it.toString()
-            onConsumeCheckAmount()
-        }
-    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -571,6 +533,29 @@ internal fun StatusSection(
             }
         }
     }
+    HealthSection()
+}
+
+@Composable
+internal fun LegacyCheckTab(
+    prefs: Prefs,
+    pendingCheckAmount: Long?,
+    onConsumeCheckAmount: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checkAmount by rememberSaveable { mutableStateOf("") }
+    var checkResult by remember { mutableStateOf("") }
+    var checkBusy by remember { mutableStateOf(false) }
+
+    // Nominal dari notifikasi "Pembayaran belum cocok" yang diketuk:
+    // isi field Cek Nominal otomatis, lalu tandai sudah dikonsumsi.
+    LaunchedEffect(pendingCheckAmount) {
+        pendingCheckAmount?.let {
+            checkAmount = it.toString()
+            onConsumeCheckAmount()
+        }
+    }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -641,6 +626,16 @@ internal fun StatusSection(
             }
         }
     }
+}
+
+@Composable
+internal fun LegacySettingsTab(prefs: Prefs, onUnpair: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var speakPaid by remember { mutableStateOf(prefs.speakPaid) }
+    var speakUnmatched by remember { mutableStateOf(prefs.speakUnmatched) }
+    var enabledApps by remember { mutableStateOf(prefs.enabledApps) }
+    var showUnpairDialog by remember { mutableStateOf(false) }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -728,7 +723,6 @@ internal fun StatusSection(
                             discoveryStatus = withContext(Dispatchers.IO) {
                                 prefs.discoveryUrl = discoveryField.trim().ifBlank { null }
                                 val result = Discovery.refresh(prefs, force = true)
-                                serverShown = prefs.api ?: "-"
                                 when (result) {
                                     is Discovery.RefreshResult.Changed ->
                                         "Alamat diperbarui: ${prefs.api}"
