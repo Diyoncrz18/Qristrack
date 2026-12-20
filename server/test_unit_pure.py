@@ -1,5 +1,8 @@
-"""Tes unit fungsi murni: amount_parser, qris, dan pembantu security. Tanpa jaringan."""
+"""Tes unit fungsi murni: amount_parser, qris, pembantu security, dan templates. Tanpa jaringan."""
 import os
+import re
+import time
+from datetime import datetime
 
 # security mengimpor db; DB tidak disentuh di berkas ini, tapi jaga bawaan aman.
 os.environ.pop("DATABASE_URL", None)
@@ -7,6 +10,7 @@ os.environ.pop("DATABASE_URL", None)
 import amount_parser as ap
 import qris
 import security
+import templates as tpl
 
 N = 0
 
@@ -115,5 +119,25 @@ e = security.ApiError(403, "nope")
 check("ApiError: pesan bawaan = kode", (e.status, e.code, e.message) == (403, "nope", "nope"))
 e = security.ApiError(400, "x", "pesan")
 check("ApiError: pesan kustom", e.message == "pesan")
+
+# ---- templates: fungsi murni ----
+# Sapaan diuji dengan jam tetap: tanpa ini cakupan baris bergantung pada jam CI berjalan.
+_jam = lambda h: tpl._greeting(datetime(2026, 1, 1, h, 0, tzinfo=tpl.WIB))
+check("sapaan: pagi 04.00 sampai 10.59", _jam(4) == _jam(10) == "Selamat pagi")
+check("sapaan: siang 11.00 sampai 14.59", _jam(11) == _jam(14) == "Selamat siang")
+check("sapaan: sore 15.00 sampai 17.59", _jam(15) == _jam(17) == "Selamat sore")
+check("sapaan: malam 18.00 sampai 03.59", _jam(18) == _jam(0) == _jam(3) == "Selamat malam")
+
+_lama = lambda s: re.sub(r"<table>(.*?)</table>",
+                         r"<div class='table-wrap'><table>\1</table></div>", s, flags=re.S)
+for _html in ("", "<p>tanpa tabel</p>", "<table><tr><td>1</td></tr></table>",
+              "a<table>x</table>b<table>y\nz</table>c",
+              "<table class='chart'>k</table><table>p</table>",
+              "<table>tanpa penutup", "<table>a</table><table>tanpa penutup",
+              "</table><table>a</table>"):
+    check(f"bungkus tabel sama dengan regex lama: {_html!r}", tpl._wrap_tables(_html) == _lama(_html))
+_t0 = time.perf_counter()
+tpl._wrap_tables("<table>a" * 200_000)
+check("bungkus tabel linear pada <table> tanpa penutup", time.perf_counter() - _t0 < 1.0)
 
 print(f"Semua {N} pemeriksaan lolos.")
