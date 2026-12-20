@@ -119,8 +119,18 @@ def _rate_limited(key: str) -> bool:
 KNOWN_WEBHOOK_EVENTS = ("payment.paid", "payment.expired", "payment.cancelled",
                         "payment.unmatched", "device.online", "device.offline")
 
-INVOICES_PER_PAGE = 25
+PER_PAGE = 25  # baris per halaman di semua daftar dasbor
 INVOICE_STATUSES = ("pending", "paid", "expired", "cancelled")
+
+
+def page_param(qs: dict) -> int:
+    """Nomor halaman dari hasil parse_qs; nilai tak valid jadi 1."""
+    try:
+        page = int((qs.get("page") or ["1"])[0])
+    except ValueError:
+        page = 1
+    # Batas atas mencegah OverflowError saat OFFSET diikat ke SQLite.
+    return page if 1 <= page <= 10_000 else 1
 
 
 def invoice_list_params(query: str) -> tuple[str | None, int]:
@@ -129,12 +139,25 @@ def invoice_list_params(query: str) -> tuple[str | None, int]:
     status = (qs.get("status") or [None])[0]
     if status not in INVOICE_STATUSES:
         status = None
-    try:
-        page = int((qs.get("page") or ["1"])[0])
-    except ValueError:
-        page = 1
-    # Batas atas mencegah OverflowError saat OFFSET diikat ke SQLite.
-    return status, page if 1 <= page <= 10_000 else 1
+    return status, page_param(qs)
+
+
+_LINKS_SQL = ("SELECT * FROM payment_links WHERE merchant_id=? "
+              "ORDER BY created_at DESC, id DESC")
+
+
+def fetch_page(c, sql: str, args: tuple, page: int) -> tuple[list, bool]:
+    """Satu halaman hasil `sql` (tanpa LIMIT) dan apakah ada halaman berikutnya.
+    Mengambil satu baris lebih untuk tahu ada lanjutan tanpa COUNT(*)."""
+    rows = c.execute(sql + " LIMIT ? OFFSET ?",
+                     (*args, PER_PAGE + 1, (page - 1) * PER_PAGE)).fetchall()
+    return rows[:PER_PAGE], len(rows) > PER_PAGE
+
+
+def slice_page(rows: list, page: int) -> tuple[list, bool]:
+    """Seperti fetch_page untuk daftar yang sudah utuh di memori."""
+    start = (page - 1) * PER_PAGE
+    return rows[start:start + PER_PAGE], len(rows) > start + PER_PAGE
 
 # Flash sekali-tampil untuk halaman Pengaturan (pola PRG): POST menyimpan
 # pesan/secret baru di sini lalu redirect; GET berikutnya mengambilnya
@@ -1733,13 +1756,9 @@ class Handler(BaseHTTPRequestHandler):
             if status:
                 where += " AND status=?"
                 args.append(status)
-            rows = c.execute(
-                f"SELECT * FROM invoices WHERE {where} ORDER BY created_at DESC, "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
-                "id DESC LIMIT ? OFFSET ?",
-                (*args, INVOICES_PER_PAGE + 1,
-                 (page - 1) * INVOICES_PER_PAGE)).fetchall()
-            has_next = len(rows) > INVOICES_PER_PAGE
-            rows = rows[:INVOICES_PER_PAGE]
+            rows, has_next = fetch_page(
+                c, f"SELECT * FROM invoices WHERE {where} ORDER BY created_at DESC, "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
+                "id DESC", tuple(args), page)
             if parse_qs(query).get("format") == ["json"]:
                 return self._json(200, {"invoices": [
                     {"id": r["id"], "status": r["status"], "paid_at": r["paid_at"]}
@@ -1931,7 +1950,10 @@ class Handler(BaseHTTPRequestHandler):
                                else "offline"),
                      "last_seen_at": r["last_seen_at"]}
                     for r in rows]})
-            return self._html(200, tpl.devices_page(session, rows))
+            page = page_param(parse_qs(urlparse(self.path).query))
+            shown, has_next = slice_page(rows, page)
+            return self._html(200, tpl.devices_page(session, rows, page=page,
+                                                    shown=shown, has_next=has_next))
 
         if path == "/devices/pair-code" and method == "POST":
             form = self._form(raw)
@@ -1947,9 +1969,10 @@ class Handler(BaseHTTPRequestHandler):
             from urllib.parse import quote as _quote
             pair_link = (f"qrislistener://pair?code={code}"
                          f"&api={_quote(f'{proto}://{host}', safe='')}")
+            shown, has_next = slice_page(rows, 1)
             return self._html(200, tpl.devices_page(
                 session, rows, pair_code=code, pair_link=pair_link,
-                pair_ttl=services.PAIR_CODE_TTL))
+                pair_ttl=services.PAIR_CODE_TTL, shown=shown, has_next=has_next))
 
         if path.startswith("/devices/") and path.endswith("/revoke") and method == "POST":
             form = self._form(raw)
@@ -1960,12 +1983,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/devices")
 
         if path == "/events" and method == "GET":
-            only_unmatched = parse_qs(
-                urlparse(self.path).query).get("filter") == ["unmatched"]
+            qs = parse_qs(urlparse(self.path).query)
+            only_unmatched = qs.get("filter") == ["unmatched"]
+            page = page_param(qs)
             where = "merchant_id=?" + (" AND outcome='unmatched'" if only_unmatched else "")
-            rows = c.execute(
-                f"SELECT * FROM events WHERE {where} ORDER BY received_at "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
-                "DESC LIMIT 100", (mid,)).fetchall()
+            rows, has_next = fetch_page(
+                c, f"SELECT * FROM events WHERE {where} ORDER BY received_at "  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
+                "DESC, id DESC", (mid,), page)
             # Tagihan kedaluwarsa ikut ditawarkan untuk dicocokkan
             # manual: pembayaran telat tidak boleh jalan buntu.
             pending = c.execute(
@@ -1973,7 +1997,8 @@ class Handler(BaseHTTPRequestHandler):
                 "AND status IN ('pending','expired') "
                 "AND livemode=1 ORDER BY created_at DESC LIMIT 50", (mid,)).fetchall()
             return self._html(200, tpl.events_page(session, rows, pending,
-                                                   only_unmatched))
+                                                   only_unmatched, page=page,
+                                                   has_next=has_next))
 
         if path == "/settings" and method == "GET":
             return self._settings_index(session)
@@ -2164,10 +2189,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/settings/webhook")
 
         if path == "/webhooks" and method == "GET":
-            rows = c.execute(
-                "SELECT * FROM webhook_deliveries WHERE merchant_id=? "
-                "ORDER BY created_at DESC LIMIT 100", (mid,)).fetchall()
-            return self._html(200, tpl.webhook_log_page(session, rows))
+            page = page_param(parse_qs(urlparse(self.path).query))
+            rows, has_next = fetch_page(
+                c, "SELECT * FROM webhook_deliveries WHERE merchant_id=? "
+                "ORDER BY created_at DESC, id DESC", (mid,), page)
+            return self._html(200, tpl.webhook_log_page(session, rows, page=page,
+                                                        has_next=has_next))
 
         if path == "/docs" and method == "GET":
             merchant = c.execute("SELECT * FROM merchants WHERE id=?", (mid,)).fetchone()
@@ -2333,43 +2360,41 @@ class Handler(BaseHTTPRequestHandler):
             return self._redirect("/webhooks")
 
         if path == "/links" and method == "GET":
-            rows = c.execute(
-                "SELECT * FROM payment_links WHERE merchant_id=? "
-                "ORDER BY created_at DESC", (mid,)).fetchall()
-            return self._html(200, tpl.links_page(session, rows, self._base_url()))
+            page = page_param(parse_qs(urlparse(self.path).query))
+            rows, has_next = fetch_page(c, _LINKS_SQL, (mid,), page)
+            return self._html(200, tpl.links_page(session, rows, self._base_url(),
+                                                  page=page, has_next=has_next))
 
         if path == "/links" and method == "POST":
             form = self._form(raw)
             self._check_csrf(session, form)
             slug = re.sub(r"[^a-z0-9-]", "", form.get("slug", "").lower().strip())
-            rows = c.execute(
-                "SELECT * FROM payment_links WHERE merchant_id=? "
-                "ORDER BY created_at DESC", (mid,)).fetchall()
+            rows, has_next = fetch_page(c, _LINKS_SQL, (mid,), 1)
             if not slug or c.execute(
                     "SELECT 1 FROM payment_links WHERE slug=?", (slug,)).fetchone():
                 return self._html(400, tpl.links_page(
-                    session, rows, self._base_url(),
-                    "Slug kosong atau sudah dipakai."))
+                    session, rows, self._base_url(), has_next=has_next,
+                    error="Slug kosong atau sudah dipakai."))
             # Slug adalah segmen URL yang dibagikan ke pembeli; batasi agar
             # tautan tetap singkat dan tidak membengkakkan tabel/URL.
             if len(slug) > 64:
                 return self._html(400, tpl.links_page(
-                    session, rows, self._base_url(),
-                    "Slug maksimal 64 karakter. Pilih yang singkat dan "
+                    session, rows, self._base_url(), has_next=has_next,
+                    error="Slug maksimal 64 karakter. Pilih yang singkat dan "
                     "mudah diingat, lalu coba lagi."))
             # Judul menjadi keterangan tagihan (batas 255); tolak sejak
             # pembuatan agar merchant tahu, bukan terpotong diam-diam.
             if len(form.get("title", "")) > 255:
                 return self._html(400, tpl.links_page(
-                    session, rows, self._base_url(),
-                    "Judul maksimal 255 karakter. Persingkat judulnya, "
+                    session, rows, self._base_url(), has_next=has_next,
+                    error="Judul maksimal 255 karakter. Persingkat judulnya, "
                     "lalu coba lagi."))
             # Deskripsi tampil apa adanya di halaman bayar publik; batasi
             # agar halaman pembeli tidak membengkak oleh teks raksasa.
             if len(form.get("description", "")) > 500:
                 return self._html(400, tpl.links_page(
-                    session, rows, self._base_url(),
-                    "Deskripsi maksimal 500 karakter. Persingkat "
+                    session, rows, self._base_url(), has_next=has_next,
+                    error="Deskripsi maksimal 500 karakter. Persingkat "
                     "deskripsinya, lalu coba lagi."))
             raw_fixed = (form.get("fixed_amount") or "").strip()
             fixed_val = None
@@ -2383,8 +2408,8 @@ class Handler(BaseHTTPRequestHandler):
                     fixed_val = -1
                 if fixed_val <= 0 or fixed_val > services.MAX_AMOUNT:
                     return self._html(400, tpl.links_page(
-                        session, rows, self._base_url(),
-                        "Nominal tetap harus berupa angka lebih dari 0 "
+                        session, rows, self._base_url(), has_next=has_next,
+                        error="Nominal tetap harus berupa angka lebih dari 0 "
                         "(atau kosongkan untuk nominal bebas)."))
             c.execute(
                 "INSERT INTO payment_links (id, merchant_id, slug, title, "
