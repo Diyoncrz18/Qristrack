@@ -62,6 +62,7 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
     var dropped by remember { mutableStateOf(prefs.dropped) }
     var server by remember { mutableStateOf(prefs.api) }
     var accessOn by remember { mutableStateOf(HealthChecks.notificationAccessEnabled(context)) }
+    var keepAliveFailed by remember { mutableStateOf(prefs.foregroundFailedAt > 0) }
     var progress by remember {
         mutableStateOf(
             setupProgress(
@@ -87,12 +88,13 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
             dropped = prefs.dropped
             server = prefs.api
             accessOn = HealthChecks.notificationAccessEnabled(context)
+            keepAliveFailed = prefs.foregroundFailedAt > 0
             nowTick = System.currentTimeMillis()
             delay(10_000)
         }
     }
 
-    val hero = heroFor(accessOn, clockWrong, lastOkAt, nowTick, relativeTime(lastOkAt))
+    val hero = heroFor(accessOn, keepAliveFailed, clockWrong, lastOkAt, nowTick, relativeTime(lastOkAt))
     val onSurface = MaterialTheme.colorScheme.onSurface
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

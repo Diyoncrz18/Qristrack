@@ -6,10 +6,22 @@ data class Hero(val title: String, val body: String, val tone: Tone)
 
 const val STALE_MS = 7 * 60 * 1000L
 
-fun heroFor(accessOn: Boolean, clockWrong: Boolean, lastOkAt: Long, now: Long, since: String): Hero = when {
+fun heroFor(
+    accessOn: Boolean,
+    keepAliveFailed: Boolean,
+    clockWrong: Boolean,
+    lastOkAt: Long,
+    now: Long,
+    since: String,
+): Hero = when {
     !accessOn -> Hero(
         "Perlu tindakan",
         "Akses notifikasi belum aktif, jadi pembayaran tidak akan terbaca. Aktifkan lewat daftar di bawah.",
+        Tone.BAD
+    )
+    keepAliveFailed -> Hero(
+        "Perlu tindakan",
+        "Android tidak mengizinkan QRISTrack tetap berjalan, jadi pembayaran baru terbaca saat aplikasi dibuka. Izinkan QRISTrack berjalan di latar belakang di pengaturan baterai HP, lalu buka aplikasi ini lagi.",
         Tone.BAD
     )
     clockWrong -> Hero(

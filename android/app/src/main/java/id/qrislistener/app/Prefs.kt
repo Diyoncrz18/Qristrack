@@ -59,6 +59,10 @@ class Prefs(context: Context) {
     var listenerConnected: Boolean
         get() = prefs.getBoolean("listenerConnected", false)
         set(v) = prefs.edit().putBoolean("listenerConnected", v).apply()
+    /** Kapan Android terakhir menolak layanan latar depan; 0 = sedang berjalan. */
+    var foregroundFailedAt: Long
+        get() = prefs.getLong("foregroundFailedAt", 0)
+        set(v) = prefs.edit().putLong("foregroundFailedAt", v).apply()
 
     var enabledApps: Set<String>
         get() = prefs.getStringSet("enabledApps", MerchantApps.PACKAGES)
