@@ -77,7 +77,7 @@ private val LightScheme = lightColorScheme(
     outline = LightTokens.line,
     outlineVariant = LightTokens.line,
     surfaceContainerHighest = Color(0xFFFFFFFF),
-    surfaceVariant = LightTokens.surface2,
+    surfaceVariant = Color(0xFFFFFFFF),
     onSurfaceVariant = LightTokens.ink2,
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
@@ -100,6 +100,8 @@ private val LightScheme = lightColorScheme(
     inverseOnSurface = Color(0xFFFAFAFA),
     inversePrimary = Color(0xFFE5E5E5),
     error = LightTokens.bad,
+    errorContainer = LightTokens.badBg,
+    onErrorContainer = LightTokens.bad,
 )
 
 private val DarkScheme = darkColorScheme(
@@ -135,6 +137,8 @@ private val DarkScheme = darkColorScheme(
     inverseOnSurface = Color(0xFF171717),
     inversePrimary = Color(0xFF171717),
     error = DarkTokens.bad,
+    errorContainer = DarkTokens.badBg,
+    onErrorContainer = DarkTokens.bad,
 )
 
 @Composable
