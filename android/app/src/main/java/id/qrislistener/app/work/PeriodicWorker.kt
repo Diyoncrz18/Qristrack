@@ -99,6 +99,8 @@ class PeriodicWorker(context: Context, params: WorkerParameters) :
             .put("model", Build.MODEL)
             .put("notificationAccess", notificationAccessEnabled())
             .put("listenerConnected", prefs.listenerConnected)
+            .put("frozenGapSec", prefs.lastFrozenGapMs / 1000)
+            .put("lastFrozenAt", prefs.lastFrozenAt)
             .put(
                 "notificationPermission",
                 NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()

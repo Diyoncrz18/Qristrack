@@ -32,6 +32,7 @@ import id.qrislistener.app.R
 import id.qrislistener.app.api.ApiClient
 import id.qrislistener.app.db.QueueDb
 import id.qrislistener.app.health.HealthChecks
+import id.qrislistener.app.listener.recentFrozenMinutes
 import id.qrislistener.app.ui.SubScreen
 import id.qrislistener.app.ui.components.KeyValueRow
 import id.qrislistener.app.ui.components.NavRow
@@ -63,6 +64,9 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
     var server by remember { mutableStateOf(prefs.api) }
     var accessOn by remember { mutableStateOf(HealthChecks.notificationAccessEnabled(context)) }
     var keepAliveFailed by remember { mutableStateOf(prefs.foregroundFailedAt > 0) }
+    var frozenMin by remember {
+        mutableStateOf(recentFrozenMinutes(prefs.lastFrozenAt, prefs.lastFrozenGapMs, System.currentTimeMillis(), prefs.bgTestPassedAt))
+    }
     var progress by remember {
         mutableStateOf(
             setupProgress(
@@ -90,11 +94,12 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
             accessOn = HealthChecks.notificationAccessEnabled(context)
             keepAliveFailed = prefs.foregroundFailedAt > 0
             nowTick = System.currentTimeMillis()
+            frozenMin = recentFrozenMinutes(prefs.lastFrozenAt, prefs.lastFrozenGapMs, nowTick, prefs.bgTestPassedAt)
             delay(10_000)
         }
     }
 
-    val hero = heroFor(accessOn, keepAliveFailed, clockWrong, lastOkAt, nowTick, relativeTime(lastOkAt))
+    val hero = heroFor(accessOn, keepAliveFailed, frozenMin, clockWrong, lastOkAt, nowTick, relativeTime(lastOkAt))
     val onSurface = MaterialTheme.colorScheme.onSurface
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

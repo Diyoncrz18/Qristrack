@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -43,6 +44,7 @@ class QrisListenerService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var heartbeatJob: Job? = null
+    private var aliveJob: Job? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val prefs = Prefs(this)
@@ -131,6 +133,22 @@ class QrisListenerService : NotificationListenerService() {
         // Sering ditolak Android bila tersambung saat aplikasi di latar (setelah update atau
         // restart); keepAlive() dari aplikasi yang terbuka mengulanginya.
         if (prefs.isPaired) tryStartForeground()
+        aliveJob?.cancel()
+        aliveJob = scope.launch {
+            while (true) {
+                val p = Prefs(this@QrisListenerService)
+                val up = SystemClock.uptimeMillis()
+                val el = SystemClock.elapsedRealtime()
+                val gap = frozenGapMs(p.aliveTickUptime, p.aliveTickElapsed, up, el)
+                if (gap > 0) {
+                    p.lastFrozenAt = System.currentTimeMillis()
+                    p.lastFrozenGapMs = gap
+                }
+                p.aliveTickUptime = up
+                p.aliveTickElapsed = el
+                delay(ALIVE_TICK_MS)
+            }
+        }
         heartbeatJob = scope.launch {
             while (true) {
                 delay(Prefs(this@QrisListenerService).heartbeatSeconds() * 1000L)
@@ -143,6 +161,9 @@ class QrisListenerService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         Prefs(this).listenerConnected = false
         heartbeatJob?.cancel()
+        aliveJob?.cancel()
+        // Akses notifikasi dimatikan lalu dinyalakan bukan pembekuan.
+        Prefs(this).aliveTickUptime = 0
         runCatching {
             requestRebind(android.content.ComponentName(this, QrisListenerService::class.java))
         }
@@ -161,6 +182,8 @@ class QrisListenerService : NotificationListenerService() {
                 .put("dropped", prefs.dropped)
                 .put("lastNotificationAt", prefs.lastNotificationAt)
                 .put("listenerConnected", true)
+                .put("frozenGapSec", prefs.lastFrozenGapMs / 1000)
+                .put("lastFrozenAt", prefs.lastFrozenAt)
             val response = ApiClient(this, prefs).heartbeat(payload)
             prefs.lastHeartbeatAt = System.currentTimeMillis()
             response.optJSONObject("config")?.let { prefs.configJson = it.toString() }

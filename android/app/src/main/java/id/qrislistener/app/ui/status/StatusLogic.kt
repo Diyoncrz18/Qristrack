@@ -9,6 +9,7 @@ const val STALE_MS = 7 * 60 * 1000L
 fun heroFor(
     accessOn: Boolean,
     keepAliveFailed: Boolean,
+    frozenMin: Long,
     clockWrong: Boolean,
     lastOkAt: Long,
     now: Long,
@@ -22,6 +23,11 @@ fun heroFor(
     keepAliveFailed -> Hero(
         "Perlu tindakan",
         "Android tidak mengizinkan QRISTrack tetap berjalan, jadi pembayaran baru terbaca saat aplikasi dibuka. Izinkan QRISTrack berjalan di latar belakang di pengaturan baterai HP, lalu buka aplikasi ini lagi.",
+        Tone.BAD
+    )
+    frozenMin > 0 -> Hero(
+        "Perlu tindakan",
+        "HP sempat membekukan QRISTrack selama $frozenMin menit, jadi pembayaran terlambat terbaca. Buka Pengaturan, Izin HP, lalu ikuti langkah penghematan daya.",
         Tone.BAD
     )
     clockWrong -> Hero(

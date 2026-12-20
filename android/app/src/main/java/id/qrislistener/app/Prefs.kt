@@ -63,6 +63,24 @@ class Prefs(context: Context) {
     var foregroundFailedAt: Long
         get() = prefs.getLong("foregroundFailedAt", 0)
         set(v) = prefs.edit().putLong("foregroundFailedAt", v).apply()
+    var aliveTickUptime: Long
+        get() = prefs.getLong("aliveTickUptime", 0)
+        set(v) = prefs.edit().putLong("aliveTickUptime", v).apply()
+    var aliveTickElapsed: Long
+        get() = prefs.getLong("aliveTickElapsed", 0)
+        set(v) = prefs.edit().putLong("aliveTickElapsed", v).apply()
+    var lastFrozenAt: Long
+        get() = prefs.getLong("lastFrozenAt", 0)
+        set(v) = prefs.edit().putLong("lastFrozenAt", v).apply()
+    var lastFrozenGapMs: Long
+        get() = prefs.getLong("lastFrozenGapMs", 0)
+        set(v) = prefs.edit().putLong("lastFrozenGapMs", v).apply()
+    var bgTestStartedAt: Long
+        get() = prefs.getLong("bgTestStartedAt", 0)
+        set(v) = prefs.edit().putLong("bgTestStartedAt", v).apply()
+    var bgTestPassedAt: Long
+        get() = prefs.getLong("bgTestPassedAt", 0)
+        set(v) = prefs.edit().putLong("bgTestPassedAt", v).apply()
 
     var enabledApps: Set<String>
         get() = prefs.getStringSet("enabledApps", MerchantApps.PACKAGES)
