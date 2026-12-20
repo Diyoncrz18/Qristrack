@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import id.qrislistener.app.Prefs
 import id.qrislistener.app.R
 import id.qrislistener.app.api.Discovery
+import id.qrislistener.app.ui.check.CheckScreen
 import id.qrislistener.app.ui.components.AppHeader
 import id.qrislistener.app.ui.pairing.PairingScreen
 import id.qrislistener.app.ui.status.StatusScreen
@@ -97,6 +99,7 @@ fun AppRoot(
     BackHandler(enabled = nav.back() != null) { nav = nav.back()!! }
 
     val t = LocalQrisTokens.current
+    val holder = rememberSaveableStateHolder()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { AppHeader(prefs.deviceName) },
@@ -140,13 +143,15 @@ fun AppRoot(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Interim slots: Tasks 5, 7 and 8 replace each legacy piece.
+            holder.SaveableStateProvider(nav.tab.name) {
             when (nav.tab) {
                 Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
-                Tab.CHECK -> LegacyCheckTab(prefs, pendingCheckAmount, onConsumeCheckAmount)
+                Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)
                 Tab.SETTINGS -> LegacySettingsTab(prefs, onUnpair = {
                     notice = "Perangkat diputuskan dari server."
                     paired = false
                 })
+            }
             }
         }
     }

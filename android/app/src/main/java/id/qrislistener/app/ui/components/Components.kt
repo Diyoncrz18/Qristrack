@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +68,7 @@ fun SectionCard(
 }
 
 @Composable
-fun KeyValueRow(label: String, value: String, valueColor: Color? = null, leading: Painter? = null) {
+fun KeyValueRow(label: String, value: String, valueColor: Color? = null, leading: Painter? = null, fontFamily: FontFamily? = null) {
     val t = LocalQrisTokens.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 40.dp),
@@ -85,6 +86,7 @@ fun KeyValueRow(label: String, value: String, valueColor: Color? = null, leading
             color = valueColor ?: MaterialTheme.colorScheme.onSurface,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
+            fontFamily = fontFamily,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
