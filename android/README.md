@@ -42,6 +42,19 @@ Butuh JDK 17 + Android SDK (platform 35, build-tools 35).
 > `GRADLE_USER_HOME=~/workspace/tools/gradle-home`, dan
 > `-Dorg.gradle.native=false`.
 
+## Tampilan
+
+Saat belum terhubung, layar pertama meminta **Hubungkan HP ini ke
+server**. Tombol pindai QR adalah aksi utama; isian manual ada di
+bawah **atau isi manual**. Setelah terhubung, aplikasi memakai tiga
+tab di bawah: **Status** (koneksi, langkah izin jika belum lengkap,
+antrean yang belum terkirim, ringkasan, dan tes koneksi), **Cek
+nominal** (memeriksa apakah sebuah nominal masuk dalam 30 hari
+terakhir; mengetuk notifikasi "Pembayaran belum cocok" mengisi
+nominal itu), dan **Pengaturan** (suara, aplikasi merchant, izin,
+alamat server otomatis, serta putus dari server). Dashboard web
+tetap dipakai untuk membuat tagihan dan melihat data.
+
 ## Pemakaian
 
 1. Jalankan server (`../docker-compose.yml`), daftar merchant,
@@ -49,6 +62,7 @@ Butuh JDK 17 + Android SDK (platform 35, build-tools 35).
 2. Di aplikasi: isi alamat server (`https://…`), masukkan/pindai kode
    pairing, hubungkan.
 3. Aktifkan **akses notifikasi** untuk QRISTrack dan izinkan
-   baterai tanpa batas (halaman Kesehatan Perangkat memandu).
+   baterai tanpa batas (tab Status memandu langkah yang belum
+   lengkap).
 4. Buat tagihan di dashboard, pelanggan membayar QRIS, lalu pembayaran
    terdeteksi otomatis dan diumumkan.
