@@ -3,7 +3,7 @@
 # - IGNORE: dibuang dari laporan. Hanya dengan alasan tertulis di kolom ketiga.
 # - WARN dan FAIL menggagalkan job (fail_action: true membuat exit code 2 ikut gagal).
 # Kolom ketiga wajib ada (zap-baseline memecah tiap baris menjadi tiga kolom).
-# OUTOFSCOPE<TAB><id aturan><TAB><regex URL, dicocokkan dari awal>: aturan itu tidak berlaku untuk URL tersebut saja.
+# <id aturan><TAB>OUTOFSCOPE<TAB><regex URL, dicocokkan dari awal>: aturan itu tidak berlaku untuk URL tersebut saja.
 # Dipilah dari laporan ZAP pertama (19 Desember 2026). 10003 dan 10036 diperbaiki di kode dan tetap
 # menggagalkan job; satu-satunya pengecualian 10003 ada di baris OUTOFSCOPE paling bawah.
 10049	INFO	Halaman dinamis memang dikirim tanpa cache (no-store): data tagihan dan sesi tidak boleh tersimpan di cache.
@@ -19,4 +19,4 @@
 # dengan SAFE_FOR_TEMPLATES lewat <form> bersarang; satu-satunya sanitize di Swagger UI tidak memakai
 # opsi itu dan melarang tag form, dan /api/docs hanya menampilkan spesifikasi milik sendiri.
 # Hapus baris ini begitu swagger-ui-dist membawa DOMPurify 3.5.0 atau lebih baru.
-OUTOFSCOPE	10003	.*/static/swagger-ui-bundle\.js(\?.*)?$
+10003	OUTOFSCOPE	.*/static/swagger-ui-bundle\.js(\?.*)?$
