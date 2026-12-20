@@ -207,7 +207,7 @@ fun PairingScreen(
             label = { Text("Alamat server") },
             placeholder = { Text("https://qris.tokoanda.id") },
             isError = serverErr != null,
-            supportingText = serverErr?.let { { Text(it) } },
+            supportingText = { Text(serverErr ?: "Contoh: https://qris.tokoanda.id") },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Uri,
                 capitalization = KeyboardCapitalization.None,

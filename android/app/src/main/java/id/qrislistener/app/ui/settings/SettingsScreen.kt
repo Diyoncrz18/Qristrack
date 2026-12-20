@@ -72,7 +72,11 @@ fun SettingsScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit, onUnpaired: () -> 
             )
         }
         Group("Pemantauan") {
-            NavRow("Aplikasi merchant", merchantNames) { onOpen(SubScreen.MERCHANT_APPS) }
+            NavRow(
+                "Aplikasi merchant",
+                merchantNames.ifEmpty { "Belum ada yang dipilih" },
+                valueColor = if (merchantNames.isEmpty()) t.warn else null,
+            ) { onOpen(SubScreen.MERCHANT_APPS) }
             HorizontalDivider(color = t.line)
             NavRow("Izin HP", "${progress.done} dari ${progress.total} selesai") { onOpen(SubScreen.PERMISSIONS) }
         }

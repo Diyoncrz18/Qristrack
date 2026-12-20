@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -115,7 +117,10 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
             Text(hero.body, fontSize = 14.sp, color = onSurface, modifier = Modifier.padding(top = 8.dp))
         }
 
-        SetupChecklist(compact = true, onProgress = { progress = it })
+        SetupChecklist(compact = true, onProgress = {
+            progress = it
+            accessOn = HealthChecks.notificationAccessEnabled(context)
+        })
 
         if (queueCount > 0 || dropped > 0) {
             SectionCard {
@@ -125,7 +130,7 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
                     SecondaryButton("Kirim sekarang", onClick = {
                         WorkScheduler.enqueueSend(context)
                         queueNote = "Perintah kirim antrean dijalankan. Antrean terkirim begitu ada koneksi internet."
-                    })
+                    }, icon = painterResource(R.drawable.ic_send))
                     if (queueNote.isNotEmpty()) {
                         Text(queueNote, fontSize = 14.sp, color = onSurface, modifier = Modifier.padding(top = 8.dp))
                     }
@@ -172,6 +177,6 @@ fun StatusScreen(prefs: Prefs, onOpen: (SubScreen) -> Unit) {
                 }
             },
         )
-        if (heartbeatResult.isNotEmpty()) Text(heartbeatResult, fontSize = 14.sp, color = onSurface)
+        if (heartbeatResult.isNotEmpty()) Text(heartbeatResult, fontSize = 14.sp, color = onSurface, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

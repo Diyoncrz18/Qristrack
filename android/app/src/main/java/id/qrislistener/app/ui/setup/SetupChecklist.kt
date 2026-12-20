@@ -43,12 +43,6 @@ import id.qrislistener.app.ui.status.SetupProgress
 import id.qrislistener.app.ui.status.setupProgress
 import id.qrislistener.app.ui.theme.LocalQrisTokens
 
-/**
- * Daftar izin HP. Memegang pemeriksaan izin dan periksa ulang saat ON_RESUME.
- * compact = true: kartu dengan judul dan bilah kemajuan, hilang bila semua izin
- * selesai (pemeriksaan tetap jalan agar onProgress melaporkan izin yang dicabut).
- * compact = false: hanya baris izin, untuk layar Izin HP.
- */
 /** Tiga pemeriksaan izin HP (akses notifikasi, baterai, izin notifikasi); periksa ulang saat ON_RESUME atau refreshKey berubah. */
 @Composable
 private fun rememberPermissionChecks(refreshKey: Int): Triple<Boolean, Boolean, Boolean> {
@@ -71,8 +65,8 @@ private fun rememberPermissionChecks(refreshKey: Int): Triple<Boolean, Boolean, 
 }
 
 @Composable
-fun rememberSetupProgress(refreshKey: Int = 0): SetupProgress {
-    val (access, battery, notif) = rememberPermissionChecks(refreshKey)
+fun rememberSetupProgress(): SetupProgress {
+    val (access, battery, notif) = rememberPermissionChecks(0)
     return setupProgress(access, battery, notif)
 }
 
@@ -138,6 +132,7 @@ fun SetupChecklist(compact: Boolean, onProgress: (SetupProgress) -> Unit = {}, r
                     done = false,
                     actionLabel = "Buka",
                     outlined = true,
+                    stateText = "Periksa manual",
                     onAction = {
                         val opened = HealthChecks.openVendorAutostartSettings(context)
                         autostartNote = if (opened) "" else
@@ -180,13 +175,16 @@ private fun PermissionRow(
     actionLabel: String,
     onAction: () -> Unit,
     outlined: Boolean = false,
+    stateText: String? = null,
 ) {
     val t = LocalQrisTokens.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         StepBadge(step, done)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = if (done) "Selesai" else "Belum" }) {
+        val state = stateText ?: if (done) "Selesai" else "Belum"
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = state }) {
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            if (stateText != null) Text(stateText, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = t.ink2)
             Text(why, fontSize = 14.sp, color = t.ink2, modifier = Modifier.padding(top = 2.dp))
         }
         if (!done) {

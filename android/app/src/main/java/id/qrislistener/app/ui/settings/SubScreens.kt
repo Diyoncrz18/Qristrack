@@ -29,7 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -147,7 +150,7 @@ fun DiscoveryScreen(prefs: Prefs, onBack: () -> Unit) {
             }
         })
         AnimatedVisibility(visible = status.isNotEmpty()) {
-            Text(status, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(status, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }

@@ -100,10 +100,14 @@ fun AppRoot(
         return
     }
 
-    BackHandler(enabled = nav.back() != null) { nav = nav.back()!! }
-
     val t = LocalQrisTokens.current
     val holder = rememberSaveableStateHolder()
+    // Closing a sub-screen drops its saved state (draft text, scroll) so it reopens fresh.
+    val goBack = {
+        nav.sub?.let { holder.removeState("${nav.tab.name}/${it.name}") }
+        nav = nav.back()!!
+    }
+    BackHandler(enabled = nav.back() != null) { goBack() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { AppHeader(prefs.deviceName) },
@@ -111,7 +115,7 @@ fun AppRoot(
         bottomBar = {
             Column {
                 HorizontalDivider(thickness = 1.dp, color = t.line)
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     val items = listOf(
                         Triple(Tab.STATUS, "Status", R.drawable.ic_tab_status),
                         Triple(Tab.CHECK, "Cek nominal", R.drawable.ic_tab_check),
@@ -141,14 +145,16 @@ fun AppRoot(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .imePadding(),
         ) {
             val sub = nav.sub
             holder.SaveableStateProvider(if (sub == null) nav.tab.name else "${nav.tab.name}/${sub.name}") {
-                val back = { nav = nav.back()!! }
+              // Scroll state lives inside the provider so each tab and sub-screen keeps its own.
+              Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                val back = goBack
                 when {
                     sub == SubScreen.MERCHANT_APPS -> MerchantAppsScreen(prefs, back)
                     sub == SubScreen.PERMISSIONS -> PermissionsScreen(back)
@@ -160,6 +166,7 @@ fun AppRoot(
                         paired = false
                     })
                 }
+              }
             }
         }
     }

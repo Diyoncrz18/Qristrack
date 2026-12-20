@@ -1,14 +1,6 @@
 package id.qrislistener.app.ui
 
 import id.qrislistener.app.api.ApiException
-import java.text.NumberFormat
-import java.util.Locale
-
-internal fun formatTime(ms: Long): String {
-    if (ms <= 0) return "-"
-    val fmt = java.text.SimpleDateFormat("d MMM yyyy HH:mm", Locale("id", "ID"))
-    return fmt.format(java.util.Date(ms))
-}
 
 internal fun relativeTime(ms: Long): String {
     if (ms <= 0) return "-"
@@ -20,9 +12,6 @@ internal fun relativeTime(ms: Long): String {
         else -> "${diffMin / (24 * 60)} hari lalu"
     }
 }
-
-internal fun formatRupiah(amount: Long): String =
-    "Rp" + NumberFormat.getInstance(Locale("id", "ID")).format(amount)
 
 internal fun statusLabel(status: String): String = when (status) {
     "paid" -> "Lunas"

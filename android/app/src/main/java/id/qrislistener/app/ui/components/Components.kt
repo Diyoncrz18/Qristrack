@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
@@ -68,17 +69,13 @@ fun SectionCard(
 }
 
 @Composable
-fun KeyValueRow(label: String, value: String, valueColor: Color? = null, leading: Painter? = null, fontFamily: FontFamily? = null) {
+fun KeyValueRow(label: String, value: String, valueColor: Color? = null, fontFamily: FontFamily? = null) {
     val t = LocalQrisTokens.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leading != null) {
-            Icon(leading, null, Modifier.size(18.dp), tint = t.ink2)
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(label, color = t.ink2, fontSize = 14.sp)
+        Text(label, color = t.ink2, fontSize = 14.sp, maxLines = 2, modifier = Modifier.widthIn(max = 180.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             value,
@@ -190,7 +187,7 @@ fun SwitchRow(label: String, description: String, checked: Boolean, onToggle: (B
 }
 
 @Composable
-fun NavRow(label: String, value: String?, onClick: () -> Unit) {
+fun NavRow(label: String, value: String?, valueColor: Color? = null, onClick: () -> Unit) {
     val t = LocalQrisTokens.current
     Row(
         Modifier
@@ -206,7 +203,7 @@ fun NavRow(label: String, value: String?, onClick: () -> Unit) {
                 value,
                 modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
                 fontSize = 14.sp,
-                color = t.ink2,
+                color = valueColor ?: t.ink2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
