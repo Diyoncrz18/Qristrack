@@ -49,19 +49,14 @@ import id.qrislistener.app.ui.theme.LocalQrisTokens
  * selesai (pemeriksaan tetap jalan agar onProgress melaporkan izin yang dicabut).
  * compact = false: hanya baris izin, untuk layar Izin HP.
  */
+/** Tiga pemeriksaan izin HP (akses notifikasi, baterai, izin notifikasi); periksa ulang saat ON_RESUME atau refreshKey berubah. */
 @Composable
-fun SetupChecklist(compact: Boolean, onProgress: (SetupProgress) -> Unit = {}) {
+private fun rememberPermissionChecks(refreshKey: Int): Triple<Boolean, Boolean, Boolean> {
     val context = LocalContext.current
-    val t = LocalQrisTokens.current
     var refresh by remember { mutableIntStateOf(0) }
-    val access = remember(refresh) { HealthChecks.notificationAccessEnabled(context) }
-    val battery = remember(refresh) { HealthChecks.batteryUnrestricted(context) }
-    val notif = remember(refresh) { HealthChecks.notificationsEnabled(context) }
-    val hasVendorAutostart = remember { HealthChecks.vendorAutostartCandidates().isNotEmpty() }
-    var autostartNote by remember { mutableStateOf("") }
-    val progress = setupProgress(access, battery, notif)
-
-    LaunchedEffect(progress) { onProgress(progress) }
+    val access = remember(refresh, refreshKey) { HealthChecks.notificationAccessEnabled(context) }
+    val battery = remember(refresh, refreshKey) { HealthChecks.batteryUnrestricted(context) }
+    val notif = remember(refresh, refreshKey) { HealthChecks.notificationsEnabled(context) }
 
     // Periksa ulang otomatis saat pengguna kembali dari layar pengaturan.
     val activity = context as? ComponentActivity
@@ -72,6 +67,31 @@ fun SetupChecklist(compact: Boolean, onProgress: (SetupProgress) -> Unit = {}) {
         activity?.lifecycle?.addObserver(observer)
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
+    return Triple(access, battery, notif)
+}
+
+@Composable
+fun rememberSetupProgress(refreshKey: Int = 0): SetupProgress {
+    val (access, battery, notif) = rememberPermissionChecks(refreshKey)
+    return setupProgress(access, battery, notif)
+}
+
+/**
+ * Daftar izin HP. Memegang pemeriksaan izin dan periksa ulang saat ON_RESUME.
+ * compact = true: kartu dengan judul dan bilah kemajuan, hilang bila semua izin
+ * selesai (pemeriksaan tetap jalan agar onProgress melaporkan izin yang dicabut).
+ * compact = false: hanya baris izin, untuk layar Izin HP.
+ */
+@Composable
+fun SetupChecklist(compact: Boolean, onProgress: (SetupProgress) -> Unit = {}, refreshKey: Int = 0) {
+    val context = LocalContext.current
+    val t = LocalQrisTokens.current
+    val (access, battery, notif) = rememberPermissionChecks(refreshKey)
+    val progress = setupProgress(access, battery, notif)
+    val hasVendorAutostart = remember { HealthChecks.vendorAutostartCandidates().isNotEmpty() }
+    var autostartNote by remember { mutableStateOf("") }
+
+    LaunchedEffect(progress) { onProgress(progress) }
 
     if (compact && progress.complete) return
 

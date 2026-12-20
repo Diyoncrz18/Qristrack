@@ -40,6 +40,10 @@ import id.qrislistener.app.api.Discovery
 import id.qrislistener.app.ui.check.CheckScreen
 import id.qrislistener.app.ui.components.AppHeader
 import id.qrislistener.app.ui.pairing.PairingScreen
+import id.qrislistener.app.ui.settings.DiscoveryScreen
+import id.qrislistener.app.ui.settings.MerchantAppsScreen
+import id.qrislistener.app.ui.settings.PermissionsScreen
+import id.qrislistener.app.ui.settings.SettingsScreen
 import id.qrislistener.app.ui.status.StatusScreen
 import id.qrislistener.app.ui.theme.LocalQrisTokens
 import kotlinx.coroutines.Dispatchers
@@ -142,16 +146,20 @@ fun AppRoot(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Interim slots: Tasks 5, 7 and 8 replace each legacy piece.
-            holder.SaveableStateProvider(nav.tab.name) {
-            when (nav.tab) {
-                Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
-                Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)
-                Tab.SETTINGS -> LegacySettingsTab(prefs, onUnpair = {
-                    notice = "Perangkat diputuskan dari server."
-                    paired = false
-                })
-            }
+            val sub = nav.sub
+            holder.SaveableStateProvider(if (sub == null) nav.tab.name else "${nav.tab.name}/${sub.name}") {
+                val back = { nav = nav.back()!! }
+                when {
+                    sub == SubScreen.MERCHANT_APPS -> MerchantAppsScreen(prefs, back)
+                    sub == SubScreen.PERMISSIONS -> PermissionsScreen(back)
+                    sub == SubScreen.DISCOVERY -> DiscoveryScreen(prefs, back)
+                    nav.tab == Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
+                    nav.tab == Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)
+                    else -> SettingsScreen(prefs, onOpen = { nav = nav.open(it) }, onUnpaired = {
+                        notice = "Perangkat diputuskan dari server."
+                        paired = false
+                    })
+                }
             }
         }
     }
