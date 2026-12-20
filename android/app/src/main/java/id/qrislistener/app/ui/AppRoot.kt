@@ -149,24 +149,24 @@ fun AppRoot(
         ) {
             val sub = nav.sub
             holder.SaveableStateProvider(if (sub == null) nav.tab.name else "${nav.tab.name}/${sub.name}") {
-              // Scroll state lives inside the provider so each tab and sub-screen keeps its own.
-              Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-              ) {
-                val back = goBack
-                when {
-                    sub == SubScreen.MERCHANT_APPS -> MerchantAppsScreen(prefs, back)
-                    sub == SubScreen.PERMISSIONS -> PermissionsScreen(back)
-                    sub == SubScreen.DISCOVERY -> DiscoveryScreen(prefs, back)
-                    nav.tab == Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
-                    nav.tab == Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)
-                    else -> SettingsScreen(prefs, onOpen = { nav = nav.open(it) }, onUnpaired = {
-                        notice = "Perangkat diputuskan dari server."
-                        paired = false
-                    })
+                // Scroll state lives inside the provider so each tab and sub-screen keeps its own.
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val back = goBack
+                    when {
+                        sub == SubScreen.MERCHANT_APPS -> MerchantAppsScreen(prefs, back)
+                        sub == SubScreen.PERMISSIONS -> PermissionsScreen(back)
+                        sub == SubScreen.DISCOVERY -> DiscoveryScreen(prefs, back)
+                        nav.tab == Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
+                        nav.tab == Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)
+                        else -> SettingsScreen(prefs, onOpen = { nav = nav.open(it) }, onUnpaired = {
+                            notice = "Perangkat diputuskan dari server."
+                            paired = false
+                        })
+                    }
                 }
-              }
             }
         }
     }
