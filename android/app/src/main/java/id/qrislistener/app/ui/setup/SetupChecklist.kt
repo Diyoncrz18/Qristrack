@@ -28,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,13 +165,13 @@ private fun PermissionRow(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         StepBadge(step, done)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = if (done) "Selesai" else "Belum" }) {
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
             Text(why, fontSize = 14.sp, color = t.ink2, modifier = Modifier.padding(top = 2.dp))
         }
         if (!done) {
             Spacer(Modifier.width(12.dp))
-            val m = Modifier.heightIn(min = 48.dp)
+            val m = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$actionLabel $title" }
             if (outlined) {
                 OutlinedButton(onAction, m, shape = MaterialTheme.shapes.small) { Text(actionLabel) }
             } else {
