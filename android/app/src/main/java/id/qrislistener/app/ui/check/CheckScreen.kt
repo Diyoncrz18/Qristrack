@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -98,6 +99,7 @@ fun CheckScreen(prefs: Prefs, pendingCheckAmount: Long?, onConsumeCheckAmount: (
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val t = LocalQrisTokens.current
+    val focus = LocalFocusManager.current
     var digits by rememberSaveable { mutableStateOf("") }
     var result by rememberSaveable(stateSaver = ResultSaver) { mutableStateOf<CheckResult?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -116,6 +118,8 @@ fun CheckScreen(prefs: Prefs, pendingCheckAmount: Long?, onConsumeCheckAmount: (
         if (!canCheck) return@check
         val requested = digits
         val amount = requested.toLongOrNull() ?: return@check
+        // Done/button: close the keyboard so the result card below is not hidden behind it.
+        focus.clearFocus()
         busy = true
         result = null
         scope.launch {
