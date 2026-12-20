@@ -26,6 +26,45 @@ minSdk 26, targetSdk 35.
 - **Cek nominal** 30 hari, toggle aplikasi merchant yang dipantau,
   halaman kesehatan perangkat (akses notifikasi, baterai, autostart
   vendor: Xiaomi/Oppo/Vivo/Huawei/Transsion/Asus).
+- **Deteksi pembekuan** oleh HP dan **tes latar 5 menit** di
+  Pengaturan > Izin HP; peringatan tampil di tab Status.
+
+## HP Infinix, Tecno, dan itel
+
+HP Transsion (XOS) sering membekukan aplikasi di latar, jadi
+pembayaran terbaca terlambat. Lakukan lima langkah ini:
+
+1. Pengaturan > Battery Lab > Battery Saving Settings: matikan "Power Saving Management For Apps", atau keluarkan QRISTrack dari daftarnya.
+2. Info aplikasi QRISTrack > Baterai: pilih "Tidak dibatasi" (Unrestricted) dan izinkan aktivitas latar belakang.
+3. Phone Master > Toolbox > Auto-start management: izinkan QRISTrack berjalan di latar belakang.
+4. Buka daftar aplikasi terbaru, kunci QRISTrack (ikon gembok).
+5. Phone Master: matikan "Screen off push block", "Screen off sleep", dan Battery Saver. Jangan aktifkan Power Marathon.
+
+Kartu **Supaya tetap jalan di latar** di Pengaturan > Izin HP memuat
+langkah yang sama, dengan tombol **Buka info aplikasi** dan
+**Buka Phone Master**.
+
+### Tes latar 5 menit
+
+1. Di kartu itu, ketuk **Mulai tes 5 menit**.
+2. Keluar dari aplikasi dan kunci layar.
+3. Tunggu 5 menit, lalu buka QRISTrack lagi.
+
+Hasilnya:
+
+- "Lolos: QRISTrack tetap berjalan selama 5 menit di latar."
+- "Gagal: HP membekukan QRISTrack selama N menit." Ulangi langkah di atas.
+- "Memeriksa hasil tes..." berarti hasil belum siap. Tunggu sebentar.
+
+### Peringatan di tab Status
+
+Peringatan **Perlu tindakan** dengan teks "HP sempat membekukan
+QRISTrack selama N menit" berarti HP menahan aplikasi selama N menit,
+sehingga pembayaran terbaca terlambat. Peringatan tampil 24 jam
+setelah pembekuan, atau sampai tes latar lolos. Buka Pengaturan,
+Izin HP, lalu ikuti langkah di atas.
+
+Sumber: [dontkillmyapp.com/tecno](https://dontkillmyapp.com/tecno).
 
 ## Build
 
