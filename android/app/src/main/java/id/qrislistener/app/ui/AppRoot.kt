@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import id.qrislistener.app.Prefs
 import id.qrislistener.app.R
 import id.qrislistener.app.api.Discovery
 import id.qrislistener.app.ui.components.AppHeader
+import id.qrislistener.app.ui.pairing.PairingScreen
 import id.qrislistener.app.ui.status.StatusScreen
 import id.qrislistener.app.ui.theme.LocalQrisTokens
 import kotlinx.coroutines.Dispatchers
@@ -56,10 +58,10 @@ fun AppRoot(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var paired by remember { mutableStateOf(prefs.isPaired) }
-    var unpairNote by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf<String?>(null) }
     var nav by rememberSaveable(stateSaver = NavStateSaver) { mutableStateOf(NavState()) }
 
-    // Unpaired: LegacyUnpaired does its own discovery refresh.
+    // Unpaired: PairingScreen does its own discovery refresh.
     LaunchedEffect(Unit) {
         if (paired) withContext(Dispatchers.IO) { runCatching { Discovery.refresh(prefs, force = true) } }
     }
@@ -74,19 +76,21 @@ fun AppRoot(
     }
 
     if (!paired) {
-        LegacyUnpaired(
-            prefs = prefs,
-            initialStatus = unpairNote,
-            scannedText = scannedText,
-            deepLink = deepLink,
-            onScan = onScan,
-            onConsumeScan = onConsumeScan,
-            onPaired = { name ->
-                nav = NavState()
-                paired = true
-                scope.launch { snackbar.showSnackbar("Terhubung sebagai \"$name\".") }
-            },
-        )
+        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
+            PairingScreen(
+                scannedText = scannedText,
+                deepLink = deepLink,
+                onConsumeScan = onConsumeScan,
+                onScan = onScan,
+                notice = notice,
+                onPaired = { name ->
+                    nav = NavState()
+                    notice = null
+                    paired = true
+                    scope.launch { snackbar.showSnackbar("Terhubung sebagai \"$name\".") }
+                },
+            )
+        }
         return
     }
 
@@ -140,7 +144,7 @@ fun AppRoot(
                 Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
                 Tab.CHECK -> LegacyCheckTab(prefs, pendingCheckAmount, onConsumeCheckAmount)
                 Tab.SETTINGS -> LegacySettingsTab(prefs, onUnpair = {
-                    unpairNote = "Perangkat diputuskan dari server."
+                    notice = "Perangkat diputuskan dari server."
                     paired = false
                 })
             }
