@@ -12,6 +12,10 @@ fun frozenGapMs(prevUptime: Long, prevElapsed: Long, nowUptime: Long, nowElapsed
     return if (gap > FROZEN_GAP_MS) gap else 0
 }
 
+/** Detak hidup listener masih baru menurut uptime; bila lebih lama dari FROZEN_GAP_MS, pembekuan mungkin baru akan dicatat. */
+fun aliveTickFresh(aliveTickUptime: Long, nowUptime: Long): Boolean =
+    aliveTickUptime > 0 && nowUptime - aliveTickUptime in 0..FROZEN_GAP_MS
+
 private fun minutesUp(ms: Long) = (ms + 59_999) / 60_000
 
 fun recentFrozenMinutes(lastFrozenAt: Long, lastFrozenGapMs: Long, now: Long, clearedAt: Long): Long =

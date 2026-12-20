@@ -1,6 +1,7 @@
 package id.qrislistener.app.ui.settings
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import id.qrislistener.app.Prefs
 import id.qrislistener.app.health.HealthChecks
 import id.qrislistener.app.health.isTranssionBrand
 import id.qrislistener.app.listener.BgTestResult
+import id.qrislistener.app.listener.aliveTickFresh
 import id.qrislistener.app.listener.bgTestResult
 import id.qrislistener.app.ui.components.PrimaryButton
 import id.qrislistener.app.ui.components.SecondaryButton
@@ -39,20 +41,21 @@ fun BackgroundGuideCard(prefs: Prefs) {
     val context = LocalContext.current
     val body = MaterialTheme.colorScheme.onSurface
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var evaluated by remember { mutableStateOf(false) }
+    var fresh by remember { mutableStateOf(false) }
 
     // Satu-satunya tempat bgTestPassedAt ditulis, sekali per putaran tes.
     fun evaluate() {
         now = System.currentTimeMillis()
+        // Baca kesegaran dulu, baru nilai beku: detak menulis beku sebelum baseline baru.
+        fresh = aliveTickFresh(prefs.aliveTickUptime, SystemClock.uptimeMillis())
         val r = bgTestResult(prefs.bgTestStartedAt, now, prefs.lastFrozenAt, prefs.lastFrozenGapMs)
-        if (r is BgTestResult.Passed && prefs.bgTestPassedAt < prefs.bgTestStartedAt) prefs.bgTestPassedAt = now
+        if (r is BgTestResult.Passed && fresh && prefs.bgTestPassedAt < prefs.bgTestStartedAt) prefs.bgTestPassedAt = now
     }
-    // 3 detik pertama memberi waktu detak yang terlambat setelah OS melepas proses.
+    // Evaluasi pertama setelah 3 detik, lalu tiap 10 detik.
     LaunchedEffect(Unit) {
         delay(3_000)
         while (true) {
             evaluate()
-            evaluated = true
             delay(10_000)
         }
     }
@@ -98,8 +101,8 @@ fun BackgroundGuideCard(prefs: Prefs) {
                     "Tes berjalan. Kembali setelah ${(result.remainingMs + 59_999) / 60_000} menit lagi.",
                     fontSize = 14.sp, color = body,
                 )
-                // Detak beku bisa tiba tepat setelah layar dibuka; tahan "Lolos" sampai pemeriksaan pertama.
-                BgTestResult.Passed -> if (!evaluated) {
+                // Tahan "Lolos" sampai detak listener terbaru; pembekuan bisa baru dicatat setelah proses bangun.
+                BgTestResult.Passed -> if (!fresh) {
                     Text("Memeriksa hasil tes...", fontSize = 14.sp, color = t.ink2)
                 } else Text("Lolos: QRISTrack tetap berjalan selama 5 menit di latar.", fontSize = 14.sp, color = t.ok)
                 is BgTestResult.Failed -> Text(
@@ -112,7 +115,7 @@ fun BackgroundGuideCard(prefs: Prefs) {
         when (result) {
             BgTestResult.Idle -> PrimaryButton("Mulai tes 5 menit", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
             is BgTestResult.Running -> SecondaryButton("Batalkan tes", onClick = { prefs.bgTestStartedAt = 0; evaluate() })
-            BgTestResult.Passed -> if (evaluated) SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
+            BgTestResult.Passed -> if (fresh) SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
             else -> SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
         }
     }
