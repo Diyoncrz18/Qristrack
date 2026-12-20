@@ -159,7 +159,7 @@ fun AppRoot(
                     val back = goBack
                     when {
                         sub == SubScreen.MERCHANT_APPS -> MerchantAppsScreen(prefs, back)
-                        sub == SubScreen.PERMISSIONS -> PermissionsScreen(back)
+                        sub == SubScreen.PERMISSIONS -> PermissionsScreen(prefs, back)
                         sub == SubScreen.DISCOVERY -> DiscoveryScreen(prefs, back)
                         nav.tab == Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
                         nav.tab == Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)

@@ -9,6 +9,12 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
+/** HP Transsion (Infinix, Tecno, itel) membekukan aplikasi latar lewat Phone Master. */
+fun isTranssionBrand(manufacturer: String, brand: String): Boolean {
+    val b = "$manufacturer $brand".lowercase()
+    return listOf("infinix", "tecno", "itel", "transsion").any { it in b }
+}
+
 object HealthChecks {
 
     fun notificationAccessEnabled(context: Context): Boolean {
@@ -67,7 +73,7 @@ object HealthChecks {
                 "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
                 "com.huawei.systemmanager" to "com.huawei.systemmanager.optimize.process.ProtectActivity",
             )
-            listOf("infinix", "tecno", "itel", "transsion").any { it in brand } -> listOf(
+            isTranssionBrand(Build.MANUFACTURER, Build.BRAND) -> listOf(
                 "com.transsion.phonemaster" to "com.transsion.phonemaster.activity.MainActivity",
             )
             "asus" in brand -> listOf(
@@ -90,6 +96,11 @@ object HealthChecks {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (runCatching { context.startActivity(intent) }.isSuccess) return true
         }
+        openAppDetails(context)
+        return false
+    }
+
+    fun openAppDetails(context: Context) {
         runCatching {
             context.startActivity(
                 Intent(
@@ -98,6 +109,5 @@ object HealthChecks {
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
-        return false
     }
 }
