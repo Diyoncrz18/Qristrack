@@ -200,7 +200,8 @@ window.onload = function () {
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "QRISTrack/1.0"
+    # Tanpa nomor versi: ZAP (10036) menandai versi apa pun di header Server.
+    server_version = "QRISTrack"
     # Tanpa timeout soket, koneksi yang menggantung (klien lambat/
     # slowloris) menahan thread server selamanya. 30 detik per operasi
     # baca/tulis cukup longgar; long-poll Events API (maks 30 dtk tidur
@@ -427,6 +428,16 @@ class Handler(BaseHTTPRequestHandler):
         if not secrets.compare_digest(
                 form.get("csrf", "").encode("utf-8", "surrogatepass"),
                 session["csrf"].encode()):
+            raise ApiError(403, "csrf_invalid")
+
+    def _reject_cross_site_form(self):
+        # Form masuk/daftar/kontak dikirim sebelum ada sesi, jadi tanpa
+        # token csrf. Cookie SameSite=Lax tidak mencegah login CSRF
+        # (situs lain memasukkan korban ke akun penyerang), maka tolak
+        # kiriman yang menurut Fetch Metadata berasal dari situs lain.
+        # shortcut: browser tanpa Sec-Fetch-Site (Safari < 16.4) tidak
+        # terlindungi; tambah token pra-sesi bila browser lama perlu didukung.
+        if self.headers.get("Sec-Fetch-Site", "") in ("cross-site", "same-site"):
             raise ApiError(403, "csrf_invalid")
 
     def _expire_invoices(self, merchant_id: str):
@@ -1496,6 +1507,7 @@ class Handler(BaseHTTPRequestHandler):
                 ok=ok, allow_register=registration_open()), extra)
 
         if path == "/contact" and method == "POST":
+            self._reject_cross_site_form()
             form = self._form(raw)
             name = (form.get("name") or "").strip()[:100]
             email = (form.get("email") or "").strip()[:150]
@@ -1533,6 +1545,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, tpl.login_page(allow_register=registration_open()))
 
         if path == "/login" and method == "POST":
+            self._reject_cross_site_form()
             form = self._form(raw)
             # Normalisasi email sekali: kunci rate limit dan pencarian akun
             # harus memakai bentuk yang sama, kalau tidak batas percobaan
@@ -1570,6 +1583,7 @@ class Handler(BaseHTTPRequestHandler):
                 allow_register=registration_open()))
 
         if path == "/register" and method == "POST":
+            self._reject_cross_site_form()
             if not registration_open():
                 raise ApiError(403, "registration_closed")
             # Batasi pendaftaran per IP: tiap percobaan menjalankan

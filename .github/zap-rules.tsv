@@ -2,4 +2,21 @@
 # - INFO: temuan yang diterima. Tetap tampil di laporan dan TIDAK menggagalkan job.
 # - IGNORE: dibuang dari laporan. Hanya dengan alasan tertulis di kolom ketiga.
 # - WARN dan FAIL menggagalkan job (fail_action: true membuat exit code 2 ikut gagal).
-# Sengaja tanpa baris aturan sampai ada temuan nyata dari laporan ZAP pertama.
+# Kolom ketiga wajib ada (zap-baseline memecah tiap baris menjadi tiga kolom).
+# <id aturan><TAB>OUTOFSCOPE<TAB><regex URL, dicocokkan dari awal>: aturan itu tidak berlaku untuk URL tersebut saja.
+# Dipilah dari laporan ZAP pertama (19 Desember 2026). 10003 dan 10036 diperbaiki di kode dan tetap
+# menggagalkan job; satu-satunya pengecualian 10003 ada di baris OUTOFSCOPE paling bawah.
+10049	INFO	Halaman dinamis memang dikirim tanpa cache (no-store): data tagihan dan sesi tidak boleh tersimpan di cache.
+10055	INFO	Wildcard hanya di img-src (https: dan localhost) untuk logo merek merchant dari host luar; skrip, gaya, dan form tetap 'self'.
+10096	INFO	Positif palsu: angka di contoh halaman panduan dan di bundle Swagger UI, bukan stempel waktu server.
+10109	INFO	Informasi saja: halaman /api/docs dan panduan memakai JavaScript.
+10111	INFO	Informasi saja: ZAP mendeteksi form masuk.
+10112	INFO	Informasi saja: ZAP mendeteksi respons yang memasang cookie sesi.
+10202	INFO	Form pra-sesi (masuk, daftar, kontak) ditolak bila Sec-Fetch-Site lintas situs; form bersesi memakai token csrf. ZAP hanya mencari token di form.
+90004	INFO	COEP sengaja tidak dipasang: require-corp memblokir logo merek merchant dari host luar di halaman bayar. COOP dan CORP sudah same-origin.
+# 10003 khusus swagger-ui-bundle.js: Swagger UI 5.36.0 (terbaru per 19 Desember 2026) membawa
+# DOMPurify 3.4.17 yang kena GHSA-qm7q-q8h9-jg8q dan GHSA-hrxw-jjj6-2g2j. Keduanya hanya berlaku
+# dengan SAFE_FOR_TEMPLATES lewat <form> bersarang; satu-satunya sanitize di Swagger UI tidak memakai
+# opsi itu dan melarang tag form, dan /api/docs hanya menampilkan spesifikasi milik sendiri.
+# Hapus baris ini begitu swagger-ui-dist membawa DOMPurify 3.5.0 atau lebih baru.
+10003	OUTOFSCOPE	.*/static/swagger-ui-bundle\.js(\?.*)?$

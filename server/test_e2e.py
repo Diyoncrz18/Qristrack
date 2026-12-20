@@ -310,8 +310,19 @@ try:
           and 'href="/login"' in _rg_main and "\u2014" not in _rg_main)
 
     status, hdrs, _ = raw_req("GET", "/healthz")
-    check("header Server tanpa versi Python",
-          hdrs.get("server") == "QRISTrack/1.0")
+    check("header Server tanpa nomor versi apa pun",
+          hdrs.get("server") == "QRISTrack")
+    # Login CSRF: form pra-sesi dari situs lain ditolak sebelum diproses
+    # (tidak membakar kuota rate limit). Data kontak sengaja tidak valid
+    # agar kiriman same-origin dijawab 400 tanpa membakar kuota juga.
+    for _p in ("/login", "/register", "/contact"):
+        for _site in ("cross-site", "same-site"):
+            status, _, _ = raw_req("POST", _p, {"email": "a@b.id", "password": "x"},
+                                   {"Sec-Fetch-Site": _site})
+            check(f"POST {_p} {_site} ditolak 403", status == 403, str(status))
+    status, _, _ = raw_req("POST", "/contact", {"email": "a@b.id"},
+                           {"Sec-Fetch-Site": "same-origin"})
+    check("POST /contact same-origin tetap diproses", status == 400, str(status))
     status, hdrs, _ = raw_req("GET", "/dashboard")
     check("dashboard tanpa sesi tetap ke login",
           status == 303 and hdrs.get("location") == "/login")
