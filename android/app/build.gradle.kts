@@ -8,7 +8,13 @@ plugins {
 
 android {
     namespace = "id.qrislistener.app"
-    compileSdk = 35
+    // Compose 1.13 (compose-bom 2026.12) menuntut API 37.1 untuk kompilasi.
+    // compileSdk tidak memengaruhi perilaku runtime; targetSdk tetap 35.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "id.qrislistener.app"
@@ -61,7 +67,7 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
