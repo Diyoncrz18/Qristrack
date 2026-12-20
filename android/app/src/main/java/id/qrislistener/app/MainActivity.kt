@@ -33,9 +33,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        deepLink = intent?.data
-        pendingCheckAmount = intent?.getLongExtra("checkAmount", -1L)
-            ?.takeIf { it > 0 }
+        // Launch intent is read once: after rotation it would re-trigger the Cek tab.
+        if (savedInstanceState == null) {
+            deepLink = intent?.data
+            pendingCheckAmount = intent?.getLongExtra("checkAmount", -1L)
+                ?.takeIf { it > 0 }
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
@@ -65,6 +68,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         deepLink = intent.data
         pendingCheckAmount = intent.getLongExtra("checkAmount", -1L)
             .takeIf { it > 0 }
