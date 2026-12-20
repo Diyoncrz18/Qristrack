@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ fun BackgroundGuideCard(prefs: Prefs) {
     val context = LocalContext.current
     val body = MaterialTheme.colorScheme.onSurface
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var evaluated by remember { mutableStateOf(false) }
 
     // Satu-satunya tempat bgTestPassedAt ditulis, sekali per putaran tes.
     fun evaluate() {
@@ -50,6 +52,7 @@ fun BackgroundGuideCard(prefs: Prefs) {
         delay(3_000)
         while (true) {
             evaluate()
+            evaluated = true
             delay(10_000)
         }
     }
@@ -95,7 +98,10 @@ fun BackgroundGuideCard(prefs: Prefs) {
                     "Tes berjalan. Kembali setelah ${(result.remainingMs + 59_999) / 60_000} menit lagi.",
                     fontSize = 14.sp, color = body,
                 )
-                BgTestResult.Passed -> Text("Lolos: QRISTrack tetap berjalan selama 5 menit di latar.", fontSize = 14.sp, color = t.ok)
+                // Detak beku bisa tiba tepat setelah layar dibuka; tahan "Lolos" sampai pemeriksaan pertama.
+                BgTestResult.Passed -> if (!evaluated) {
+                    Text("Memeriksa hasil tes...", fontSize = 14.sp, color = t.ink2)
+                } else Text("Lolos: QRISTrack tetap berjalan selama 5 menit di latar.", fontSize = 14.sp, color = t.ok)
                 is BgTestResult.Failed -> Text(
                     "Gagal: HP membekukan QRISTrack selama ${result.gapMin} menit. Periksa lagi langkah di atas, lalu ulangi tes.",
                     fontSize = 14.sp, color = t.bad,
@@ -106,6 +112,7 @@ fun BackgroundGuideCard(prefs: Prefs) {
         when (result) {
             BgTestResult.Idle -> PrimaryButton("Mulai tes 5 menit", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
             is BgTestResult.Running -> SecondaryButton("Batalkan tes", onClick = { prefs.bgTestStartedAt = 0; evaluate() })
+            BgTestResult.Passed -> if (evaluated) SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
             else -> SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
         }
     }
