@@ -218,7 +218,7 @@ fun StepBadge(text: String, done: Boolean) {
         if (done) {
             Icon(painterResource(R.drawable.ic_check), null, Modifier.size(14.dp), tint = t.ok)
         } else {
-            Text(text, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = t.ink2)
+            Text(text, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
