@@ -411,9 +411,37 @@ try:
                    {"csrf": csrf, "name": "prg-test", "mode": "live",
                     "scopes": ["invoices:read"]})
     check("key baru tampil setelah POST", "API key baru (simpan sekarang" in h)
+    _banner = r"API key baru \(simpan sekarang[^<]*<code>(qris_[^<]+)</code>"
+    k1 = re.search(_banner, h).group(1)
     _, h, _ = form("GET", "/settings/api-keys")
     check("refresh tidak menggandakan key",
           "API key baru (simpan sekarang" not in h and h.count(">prg-test<") == 1)
+
+    # --- Regresi API key ter-hash (audit enterprise 2026-12-02) ---
+    mrow = testdb.query(
+        "SELECT api_key, api_key_hash, api_key_prefix, api_key_last4 "
+        "FROM merchants WHERE email='sup@test.id'")[0]
+    check("DB: key utama ter-hash, plaintext hilang",
+          mrow["api_key"].startswith("hashed:")
+          and mrow["api_key_hash"] == hashlib.sha256(api_key.encode()).hexdigest()
+          and mrow["api_key_prefix"] == "qris_"
+          and mrow["api_key_last4"] == api_key[-4:])
+    k1row = testdb.query("SELECT * FROM api_keys WHERE name='prg-test'")[0]
+    k1_id = k1row["id"]
+    check("DB: key tambahan ter-hash, plaintext hilang",
+          k1row["key"].startswith("hashed:")
+          and k1row["key_hash"] == hashlib.sha256(k1.encode()).hexdigest()
+          and k1 not in str(tuple(k1row.values())))
+    csrf, _ = settings_csrf()
+    _, h, _ = form("POST", f"/settings/api-keys/{k1_id}/rotate", {"csrf": csrf})
+    k2 = re.search(_banner, h).group(1)
+    s1, _ = api("GET", "/api/v2/invoices", key=k1)
+    s2, _ = api("GET", "/api/v2/invoices", key=k2)
+    old_exp = testdb.query("SELECT expires_at FROM api_keys WHERE id=?",
+                           (k1_id,))[0]["expires_at"]
+    check("rotasi: key lama + baru jalan, tenggang 24 jam",
+          s1 == 200 and s2 == 200 and old_exp
+          and abs(old_exp - (time.time() * 1000 + 24 * 3600 * 1000)) < 180_000)
 
     csrf, _ = settings_csrf()
     _, h, _ = form("POST", "/settings/webhook-endpoints",
