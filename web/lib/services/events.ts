@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { nowMs, type Tx } from "../db";
+import { nowMs, withDb, type Tx } from "../db";
 import { isoSeconds } from "./time";
 
 // Port server/services.py:576-620. Python menyimpan json.dumps (spasi setelah pemisah,
@@ -40,4 +40,57 @@ export async function recordEvent(
   }
   // shortcut: notifikasi dan percobaan pertama webhook belum dikirim; menyusul di fase 4 bersama pelindung SSRF
   return eventId;
+}
+
+export type ApiEventRow = { id: string; created_at: number; data: string };
+
+// id tagihan dari amplop event; bukan objek atau bukan string berarti tanpa tagihan (Python: except menjadi None).
+function invoiceIdOf(data: string): string | null {
+  try {
+    const inv = JSON.parse(data)?.data?.invoice;
+    return typeof inv?.id === "string" ? inv.id : null;
+  } catch {
+    return null;
+  }
+}
+
+// Port server/http_app.py:1284-1336 (fetch_events), satu transaksi per panggilan.
+export function fetchApiEvents(
+  merchantId: string,
+  livemode: boolean,
+  types: string[],
+  after: ApiEventRow | null,
+  afterId: string | null,
+  limit: number,
+  qrisIds: string[] | null,
+): Promise<{ rows: ApiEventRow[]; next: string | null }> {
+  return withDb(async (tx) => {
+    // Key terbatas per-QRIS: ambil lebih banyak baris karena sebagian tersaring di bawah.
+    const fetched = await tx<ApiEventRow[]>`SELECT id, created_at, data FROM api_events
+      WHERE merchant_id=${merchantId} AND livemode=${livemode ? 1 : 0}
+      ${types.length ? tx`AND type = ANY(${types})` : tx``}
+      ${after ? tx`AND (created_at>${after.created_at} OR (created_at=${after.created_at} AND id>${after.id}))` : tx``}
+      ORDER BY created_at ASC, id ASC LIMIT ${qrisIds ? Math.min(500, limit * 5) : limit}`;
+    if (!qrisIds) return { rows: fetched, next: fetched.length ? fetched[fetched.length - 1].id : afterId };
+    // Event tanpa tagihan (device.*, payment.unmatched) disembunyikan untuk key terbatas. Kursor berikut
+    // adalah baris terakhir yang diperiksa, agar baris sesudah berhenti di limit tidak terlewati.
+    const qrisOf = new Map<string, string | null>();
+    const kept: ApiEventRow[] = [];
+    let next = afterId;
+    for (const r of fetched) {
+      next = r.id;
+      const invId = invoiceIdOf(r.data);
+      if (!invId) continue;
+      if (!qrisOf.has(invId)) {
+        const [inv] = await tx`SELECT qris_id FROM invoices WHERE id=${invId} AND merchant_id=${merchantId}`;
+        qrisOf.set(invId, inv ? inv.qris_id : null);
+      }
+      const qris = qrisOf.get(invId);
+      if (qris && qrisIds.includes(qris)) {
+        kept.push(r);
+        if (kept.length >= limit) break;
+      }
+    }
+    return { rows: kept, next };
+  });
 }

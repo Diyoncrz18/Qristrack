@@ -1,13 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { authV2, type KeyInfo, type MerchantRow } from "./api-keys";
 import { jsonBody, readBody } from "./body";
 import { nowMs, withDb } from "./db";
 import { ApiError, apiErrorResponse } from "./errors";
 import { json, qsFirst } from "./http";
 import openapi from "./openapi.json";
-import { cpLen, cpSlice, pyB64UrlDecode, pyB64UrlEncode, pyDumps, pyInt, type PyJson } from "./py";
+import { cpLen, cpSlice, pyB64UrlDecode, pyB64UrlEncode, pyDumps, pyInt, pyStrip, type PyJson } from "./py";
 import { hitRate } from "./rate-limit";
 import { DEVICE_ONLINE_WINDOW_S, refreshDeviceStates } from "./services/devices";
+import { fetchApiEvents, type ApiEventRow } from "./services/events";
 import {
   cancelInvoice, createInvoice, expireInvoices, invoiceResource, MAX_AMOUNT, simulateInvoice, type InvoiceRow,
 } from "./services/invoices";
@@ -282,6 +284,53 @@ async function postSimulate(ctx: Ctx, id: string): Promise<Response> {
   return json(200, await resourceById(req, id), rl);
 }
 
+// shortcut: hitungan long-poll aktif per instans, bukan global; pindah ke Postgres bila biaya fungsi jadi masalah
+export const pollCounts = new Map<string, number>();
+
+// Port server/http_app.py:1250-1362 (GET /api/v2/events). Keputusan 5: tiap putaran long-poll satu withDb,
+// jadi tidak ada koneksi atau transaksi yang tertahan selama tidur.
+async function listEvents(ctx: Ctx): Promise<Response> {
+  const { req, url, merchant, key, livemode, rl } = ctx;
+  const denied = need(ctx, "events:read");
+  if (denied) return denied;
+  const n = pyInt(qsFirst(url, "limit") ?? "100");
+  const w = pyInt(qsFirst(url, "wait") ?? "0");
+  if (n === null || w === null) return invalid(req, "wait/limit", "Harus bilangan bulat.");
+  const limit = Number(n < 1n ? 1n : n > 100n ? 100n : n);
+  const wait = Number(w < 0n ? 0n : w > 30n ? 30n : w);
+  // Unik dan dibatasi: tanpa ini ribuan tipe menjadi klausa raksasa di setiap putaran long-poll.
+  const types = [...new Set((qsFirst(url, "types") ?? "").split(",").map(pyStrip).filter(Boolean))];
+  if (types.length > 20) return invalid(req, "types", "Maksimal 20 tipe event.");
+  const afterId = qsFirst(url, "after");
+  let after: ApiEventRow | null = null;
+  if (afterId) {
+    const [row] = await withDb(
+      (tx) => tx<ApiEventRow[]>`SELECT id, created_at, data FROM api_events WHERE id=${afterId} AND merchant_id=${merchant.id}`,
+    );
+    if (!row) return invalid(req, "after", "Kursor event tidak dikenal.");
+    after = row;
+  }
+  const ambil = () => fetchApiEvents(merchant.id, livemode, types, after, afterId, limit, key.qrisIds);
+  let { rows, next } = await ambil();
+  const active = pollCounts.get(merchant.id) ?? 0;
+  if (!rows.length && wait && active < 5) {
+    pollCounts.set(merchant.id, active + 1);
+    try {
+      const deadline = Date.now() + wait * 1000;
+      while (Date.now() < deadline) {
+        await sleep(1000);
+        ({ rows, next } = await ambil());
+        if (rows.length) break;
+      }
+    } finally {
+      const sisa = (pollCounts.get(merchant.id) ?? 1) - 1;
+      if (sisa > 0) pollCounts.set(merchant.id, sisa);
+      else pollCounts.delete(merchant.id);
+    }
+  }
+  return json(200, { events: rows.map((r) => JSON.parse(r.data)), next }, rl);
+}
+
 // Tabel rute, port server/http_app.py:1080 dst.
 async function route(ctx: Ctx): Promise<Response> {
   const { req, url, method, merchant, key, livemode, rl } = ctx;
@@ -289,6 +338,7 @@ async function route(ctx: Ctx): Promise<Response> {
 
   if (path === "/api/v2/invoices" && method === "POST") return postInvoice(ctx);
   if (path === "/api/v2/invoices" && method === "GET") return listInvoices(ctx);
+  if (path === "/api/v2/events" && method === "GET") return listEvents(ctx);
 
   if (path === "/api/v2/qris" && method === "GET") {
     const denied = need(ctx, "invoices:read");
