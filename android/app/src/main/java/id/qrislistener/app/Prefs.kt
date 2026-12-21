@@ -59,6 +59,34 @@ class Prefs(context: Context) {
     var listenerConnected: Boolean
         get() = prefs.getBoolean("listenerConnected", false)
         set(v) = prefs.edit().putBoolean("listenerConnected", v).apply()
+    /** Kapan Android terakhir menolak layanan latar depan; 0 = sedang berjalan. */
+    var foregroundFailedAt: Long
+        get() = prefs.getLong("foregroundFailedAt", 0)
+        set(v) = prefs.edit().putLong("foregroundFailedAt", v).apply()
+    var aliveTickUptime: Long
+        get() = prefs.getLong("aliveTickUptime", 0)
+        set(v) = prefs.edit().putLong("aliveTickUptime", v).apply()
+    var aliveTickElapsed: Long
+        get() = prefs.getLong("aliveTickElapsed", 0)
+        set(v) = prefs.edit().putLong("aliveTickElapsed", v).apply()
+    var lastFrozenAt: Long
+        get() = prefs.getLong("lastFrozenAt", 0)
+        set(v) = prefs.edit().putLong("lastFrozenAt", v).apply()
+    var lastFrozenGapMs: Long
+        get() = prefs.getLong("lastFrozenGapMs", 0)
+        set(v) = prefs.edit().putLong("lastFrozenGapMs", v).apply()
+    var bgTestStartedAt: Long
+        get() = prefs.getLong("bgTestStartedAt", 0)
+        set(v) = prefs.edit().putLong("bgTestStartedAt", v).apply()
+    var bgTestStartUptime: Long
+        get() = prefs.getLong("bgTestStartUptime", 0)
+        set(v) = prefs.edit().putLong("bgTestStartUptime", v).apply()
+    /** Satu penulisan untuk dua nilai: pembaca tidak pernah melihat waktu baru dengan jeda lama. */
+    fun recordFreeze(at: Long, gapMs: Long) =
+        prefs.edit().putLong("lastFrozenAt", at).putLong("lastFrozenGapMs", gapMs).apply()
+    var bgTestPassedAt: Long
+        get() = prefs.getLong("bgTestPassedAt", 0)
+        set(v) = prefs.edit().putLong("bgTestPassedAt", v).apply()
 
     var enabledApps: Set<String>
         get() = prefs.getStringSet("enabledApps", MerchantApps.PACKAGES)

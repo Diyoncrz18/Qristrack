@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import id.qrislistener.app.Prefs
 import id.qrislistener.app.R
 import id.qrislistener.app.api.Discovery
+import id.qrislistener.app.listener.QrisListenerService
 import id.qrislistener.app.ui.check.CheckScreen
 import id.qrislistener.app.ui.components.AppHeader
 import id.qrislistener.app.ui.pairing.PairingScreen
@@ -93,6 +94,7 @@ fun AppRoot(
                     nav = NavState()
                     notice = null
                     paired = true
+                    QrisListenerService.keepAlive(context)
                     scope.launch { snackbar.showSnackbar("Terhubung sebagai \"$name\".") }
                 },
             )
@@ -157,7 +159,7 @@ fun AppRoot(
                     val back = goBack
                     when {
                         sub == SubScreen.MERCHANT_APPS -> MerchantAppsScreen(prefs, back)
-                        sub == SubScreen.PERMISSIONS -> PermissionsScreen(back)
+                        sub == SubScreen.PERMISSIONS -> PermissionsScreen(prefs, back)
                         sub == SubScreen.DISCOVERY -> DiscoveryScreen(prefs, back)
                         nav.tab == Tab.STATUS -> StatusScreen(prefs, onOpen = { nav = nav.open(it) })
                         nav.tab == Tab.CHECK -> CheckScreen(prefs, pendingCheckAmount, onConsumeCheckAmount)

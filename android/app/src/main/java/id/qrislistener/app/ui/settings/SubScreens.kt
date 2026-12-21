@@ -93,11 +93,12 @@ fun MerchantAppsScreen(prefs: Prefs, onBack: () -> Unit) {
 }
 
 @Composable
-fun PermissionsScreen(onBack: () -> Unit) {
+fun PermissionsScreen(prefs: Prefs, onBack: () -> Unit) {
     var refreshKey by remember { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SubHeader("Izin HP", onBack)
         SectionCard { SetupChecklist(compact = false, refreshKey = refreshKey) }
+        BackgroundGuideCard(prefs)
         SecondaryButton("Periksa ulang", onClick = { refreshKey++ }, icon = painterResource(R.drawable.ic_refresh))
     }
 }

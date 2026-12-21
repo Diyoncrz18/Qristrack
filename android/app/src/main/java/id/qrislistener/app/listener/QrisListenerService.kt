@@ -4,9 +4,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -15,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import id.qrislistener.app.BuildConfig
 import id.qrislistener.app.MainActivity
 import id.qrislistener.app.MerchantApps
@@ -24,6 +27,7 @@ import id.qrislistener.app.api.ApiClient
 import id.qrislistener.app.api.Discovery
 import id.qrislistener.app.db.QueuedEvent
 import id.qrislistener.app.db.QueueDb
+import id.qrislistener.app.health.HealthChecks
 import id.qrislistener.app.work.SendWorker
 import id.qrislistener.app.work.WorkScheduler
 import org.json.JSONObject
@@ -40,6 +44,7 @@ class QrisListenerService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var heartbeatJob: Job? = null
+    private var aliveJob: Job? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val prefs = Prefs(this)
@@ -125,8 +130,25 @@ class QrisListenerService : NotificationListenerService() {
         // Putar ulang notifikasi aktif untuk mengejar yang terlewat (aman:
         // id dedupe deterministik + INSERT OR IGNORE).
         runCatching { activeNotifications?.forEach { onNotificationPosted(it) } }
-        // Notifikasi status hanya pelengkap: kegagalannya tidak boleh mematikan listener.
-        if (prefs.isPaired) runCatching { startForegroundStatus() }
+        // Sering ditolak Android bila tersambung saat aplikasi di latar (setelah update atau
+        // restart); keepAlive() dari aplikasi yang terbuka mengulanginya.
+        if (prefs.isPaired) tryStartForeground()
+        aliveJob?.cancel()
+        aliveJob = scope.launch {
+            while (true) {
+                val p = Prefs(this@QrisListenerService)
+                val up = SystemClock.uptimeMillis()
+                val el = SystemClock.elapsedRealtime()
+                val gap = frozenGapMs(p.aliveTickUptime, p.aliveTickElapsed, up, el)
+                if (gap > 0) {
+                    p.recordFreeze(System.currentTimeMillis(), gap)
+                }
+                p.aliveTickUptime = up
+                p.aliveTickElapsed = el
+                delay(ALIVE_TICK_MS)
+            }
+        }
+        heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             while (true) {
                 delay(Prefs(this@QrisListenerService).heartbeatSeconds() * 1000L)
@@ -139,6 +161,9 @@ class QrisListenerService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         Prefs(this).listenerConnected = false
         heartbeatJob?.cancel()
+        aliveJob?.cancel()
+        // Akses notifikasi dimatikan lalu dinyalakan bukan pembekuan.
+        Prefs(this).aliveTickUptime = 0
         runCatching {
             requestRebind(android.content.ComponentName(this, QrisListenerService::class.java))
         }
@@ -157,6 +182,8 @@ class QrisListenerService : NotificationListenerService() {
                 .put("dropped", prefs.dropped)
                 .put("lastNotificationAt", prefs.lastNotificationAt)
                 .put("listenerConnected", true)
+                .put("frozenGapSec", prefs.lastFrozenGapMs / 1000)
+                .put("lastFrozenAt", prefs.lastFrozenAt)
             val response = ApiClient(this, prefs).heartbeat(payload)
             prefs.lastHeartbeatAt = System.currentTimeMillis()
             response.optJSONObject("config")?.let { prefs.configJson = it.toString() }
@@ -193,6 +220,38 @@ class QrisListenerService : NotificationListenerService() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
-        START_STICKY
+    // Gagal memulai foreground tidak melempar ke pemanggil, tetapi dicatat supaya tab Status
+    // bisa memperingatkan kasir; listener tidak dijamin tetap hidup tanpanya.
+    private fun tryStartForeground() {
+        val prefs = Prefs(this)
+        runCatching { startForegroundStatus() }
+            .onSuccess { prefs.foregroundFailedAt = 0 }
+            .onFailure { prefs.foregroundFailedAt = System.currentTimeMillis() }
+    }
+
+    // Datang dari keepAlive(); startForegroundService mewajibkan startForeground di sini.
+    // Tidak sticky: binding listener oleh sistem sudah menghidupkan ulang service ini.
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        tryStartForeground()
+        return START_NOT_STICKY
+    }
+
+    companion object {
+        /**
+         * Jalankan layanan latar depan dari aplikasi yang sedang terbuka, saat Android
+         * mengizinkannya. Tanpa layanan ini proses bisa dibekukan di latar, dan notifikasi
+         * pembayaran baru terbaca ketika aplikasi dibuka.
+         */
+        fun keepAlive(context: Context) {
+            val prefs = Prefs(context)
+            if (!prefs.isPaired || !HealthChecks.notificationAccessEnabled(context)) return
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context, Intent(context, QrisListenerService::class.java)
+                )
+            }
+                .onSuccess { prefs.foregroundFailedAt = 0 }
+                .onFailure { prefs.foregroundFailedAt = System.currentTimeMillis() }
+        }
+    }
 }

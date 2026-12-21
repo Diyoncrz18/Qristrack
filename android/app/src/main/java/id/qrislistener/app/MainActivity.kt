@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.google.zxing.integration.android.IntentIntegrator
+import id.qrislistener.app.listener.QrisListenerService
 import id.qrislistener.app.ui.AppRoot
 import id.qrislistener.app.ui.theme.QrisTheme
 
@@ -64,6 +65,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // Juga menangkap kembalinya kasir dari halaman izin notifikasi.
+    override fun onResume() {
+        super.onResume()
+        QrisListenerService.keepAlive(this)
     }
 
     override fun onNewIntent(intent: Intent) {
