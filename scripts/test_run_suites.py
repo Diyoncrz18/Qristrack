@@ -34,7 +34,7 @@ finally:
     srv.close()
 
 check("mode nextjs hanya kontrak", [p.split("/")[-1] for p in SUITES["nextjs"]]
-      == ["test_contract_dasar.py", "test_contract_listener.py"])
+      == ["test_contract_dasar.py", "test_contract_listener.py", "test_contract_bayar.py"])
 
 saved = os.environ.pop("TEST_DATABASE_URL", None)
 try:

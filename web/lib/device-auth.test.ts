@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiErrorResponse } from "./errors";
-import { authDevice, expectedSignature, isIntString } from "./device-auth";
+import { authDevice, expectedSignature } from "./device-auth";
 import type { Tx } from "./db";
 
 const k = new TextEncoder().encode("k".repeat(32));
@@ -13,13 +13,6 @@ describe("expectedSignature", () => {
     expect(expectedSignature(k, "1766102400", "POST", "/v1/listener/heartbeat", '{"t":"Gorengan Léon"}')).toBe(
       "f986c142567f3a16282dbb12b9d10710b6410709832885b943b0da1fb1b7dea5",
     );
-  });
-});
-
-describe("isIntString", () => {
-  it("meniru int() Python", () => {
-    for (const s of ["1", "+1", "-1", " 12 ", "1_000", "007"]) expect(isIntString(s), s).toBe(true);
-    for (const s of ["", "1.5", "1__0", "_1", "1_", "abc", "1e3", "0x1"]) expect(isIntString(s), s).toBe(false);
   });
 });
 

@@ -38,6 +38,6 @@ export async function recordEvent(
           ${merchant.webhook_url}, ${payload}, ${now}, ${now})`;
     }
   }
-  // shortcut: notifikasi belum dikirim; dipindah ke after() di fase 2
+  // shortcut: notifikasi dan percobaan pertama webhook belum dikirim; menyusul di fase 4 bersama pelindung SSRF
   return eventId;
 }

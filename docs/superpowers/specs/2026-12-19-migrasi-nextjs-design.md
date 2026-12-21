@@ -96,9 +96,9 @@ bisa di-merge sendiri. Hanya fase 1 yang sudah punya rencana rinci.
 | Fase | Isi | Pagar selesai |
 |---|---|---|
 | 1 | Fondasi: sakelar `QT_SERVER_CMD`, kerangka `web/`, modul DB, galat, `/healthz`, metode 405/OPTIONS, autentikasi HMAC perangkat, heartbeat HP | `test_contract_dasar.py` dan `test_contract_listener.py` lolos di kedua server |
-| 2 | Jalur pembayaran HP: pair, events (parser DANA ketat `server/amount_parser.py`, pencocokan tagihan, tandai lunas), check, tagihan listener, `record_event`, antre webhook, percobaan pertama dan notifikasi di `after()` | bagian listener `test_e2e` lolos |
+| 2 | Jalur pembayaran HP: pair, events (parser DANA ketat `server/amount_parser.py`, pencocokan tagihan, tandai lunas), check, tagihan listener, `record_event` dan antre webhook | `test_contract_bayar.py` lolos di Python SQLite, Python Postgres, dan Next.js |
 | 3 | API merchant v1 dan v2: API key, scope, idempotency, pembatas laju di Postgres, tagihan (buat, daftar, detail, batal, simulasi), events long-poll `wait=30`, qris, devices, `openapi.json` | `test_api_v2` lolos penuh |
-| 4 | Route cron: retry webhook dengan klaim, sapuan HP offline, retensi; pelindung SSRF webhook | bagian webhook `test_e2e` dan `test_superior` lolos |
+| 4 | Route cron: retry webhook dengan klaim, sapuan HP offline, retensi; pelindung SSRF webhook; percobaan pertama webhook dan notifikasi di `after()` (dikirim bersama pelindung SSRF) | bagian webhook `test_e2e` dan `test_superior` lolos |
 | 5 | Halaman: masuk, daftar, keluar, CSRF, dasbor (tagihan, QRIS, perangkat, event, pengaturan, webhook, link, parser, analitik, kontak), `/pay/`, `/l/`, `/panduan/`, `/.well-known/qris-listener.json`, `robots.txt`, header keamanan | `test_e2e` dan `test_superior` lolos penuh |
 | 6 | Peralihan: proyek Vercel, env produksi, uji di URL pratinjau, matikan server Python, alihkan DNS, pantau 7 hari | pembayaran nyata Rp101 tercatat lunas lewat Vercel |
 | 7 | Bersih-bersih: DDL dipindah ke `web/db/`, `server/` dihapus, tes kontrak dipindah | suite kontrak jalan tanpa `server/` |
