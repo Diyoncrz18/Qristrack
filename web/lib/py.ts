@@ -9,6 +9,7 @@ export const PY_SPACE = String.raw`\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u20
 // int() membuang spasi ASCII hanya \t-\r dan spasi; \x1c-\x1f dibuang isspace() tetapi tidak oleh int() (terbukti vektor).
 const INT_SPACE = PY_SPACE.replace(String.raw`\x1c-\x20`, String.raw`\x20`);
 const ND = /^\p{Nd}$/u;
+const SPACE_RE = new RegExp(`^[${PY_SPACE}]$`);
 const INT_RE = new RegExp(String.raw`^[${INT_SPACE}]*([+-]?)(\p{Nd}+(?:_\p{Nd}+)*)[${INT_SPACE}]*$`, "u");
 const MAX_INT_DIGITS = 4300; // batas konversi int Python
 
@@ -104,4 +105,75 @@ export function pyTruthy(v: PyJson): boolean {
   if (typeof v === "string" || Array.isArray(v)) return v.length > 0;
   if (typeof v === "object") return Object.keys(v).length > 0;
   return Boolean(v); // false, 0n, 0, -0, NaN: falsy; sisanya truthy (NaN beda dari Python, tak mungkin dari JSON)
+}
+
+// str.strip() Python. Loop, bukan regex: `[..]+$` kuadratik pada teks panjang dari klien.
+export function pyStrip(s: string): string {
+  let a = 0;
+  let b = s.length;
+  while (a < b && SPACE_RE.test(s[a])) a++;
+  while (b > a && SPACE_RE.test(s[b - 1])) b--;
+  return s.slice(a, b);
+}
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+// base64.urlsafe_b64decode(s.encode()) mode tidak ketat CPython 3.12; null bila binascii.Error.
+export function pyB64UrlDecode(s: string): Uint8Array | null {
+  const out: number[] = [];
+  let pos = 0;
+  let pads = 0;
+  let left = 0;
+  for (const ch of s.replaceAll("-", "+").replaceAll("_", "/")) {
+    if (ch === "=") {
+      if (pos >= 2 && pos + ++pads >= 4) return Uint8Array.from(out);
+      continue;
+    }
+    const v = B64.indexOf(ch);
+    if (v < 0) continue;
+    pads = 0;
+    // 6 bit per karakter; Uint8Array.from memotong tiap nilai ke 8 bit bawah.
+    if (pos > 0) out.push((left << (2 * pos)) | (v >> (6 - 2 * pos)));
+    left = v;
+    pos = (pos + 1) % 4;
+  }
+  return pos === 0 ? Uint8Array.from(out) : null;
+}
+
+export const pyB64UrlEncode = (b: Uint8Array): string =>
+  Buffer.from(b).toString("base64").replaceAll("+", "-").replaceAll("/", "_");
+
+const JSON_ESC: Record<string, string> = {
+  '"': '\\"', "\\": "\\\\", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t",
+};
+
+// Tanpa flag u: per unit UTF-16, sama dengan ensure_ascii Python.
+const dumpsStr = (s: string): string =>
+  '"' + s.replace(/["\\]|[^\x20-\x7e]/g, (c) => JSON_ESC[c] ?? "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
+
+// Python mengurutkan per code point, sort() bawaan per unit UTF-16.
+function cpCompare(a: string, b: string): number {
+  const x = [...a];
+  const y = [...b];
+  for (let i = 0; i < x.length && i < y.length; i++) {
+    const d = x[i].codePointAt(0)! - y[i].codePointAt(0)!;
+    if (d) return d;
+  }
+  return x.length - y.length;
+}
+
+// json.dumps(v, sort_keys=sortKeys) untuk null, bool, bulat, string, array, objek polos.
+export function pyDumps(v: unknown, sortKeys = false): string {
+  if (v === null) return "null";
+  if (typeof v === "boolean" || typeof v === "bigint") return String(v);
+  if (typeof v === "number" && Number.isInteger(v)) return BigInt(v).toString();
+  if (typeof v === "string") return dumpsStr(v);
+  if (Array.isArray(v)) return "[" + v.map((x) => pyDumps(x, sortKeys)).join(", ") + "]";
+  if (typeof v === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(v))) {
+    const keys = Object.keys(v);
+    if (sortKeys) keys.sort(cpCompare);
+    const o = v as Record<string, unknown>;
+    return "{" + keys.map((k) => `${dumpsStr(k)}: ${pyDumps(o[k], sortKeys)}`).join(", ") + "}";
+  }
+  throw new TypeError("pyDumps: tipe tidak didukung");
 }

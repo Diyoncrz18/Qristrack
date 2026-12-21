@@ -6,6 +6,9 @@ export function json(status: number, body: unknown, headers?: HeadersInit): Resp
   return new Response(JSON.stringify(body), { status, headers: h });
 }
 
+// (parse_qs(query).get(key) or [None])[0]: parse_qs membuang nilai kosong.
+export const qsFirst = (url: URL, key: string): string | null => url.searchParams.getAll(key).find((v) => v !== "") ?? null;
+
 export function methodNotAllowed(): Response {
   return json(
     405,

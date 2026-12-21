@@ -23,6 +23,7 @@ export default defineConfig({
         "lib/rate-limit.ts": penuh,
         "lib/py.ts": penuh,
         "lib/body.ts": penuh,
+        "lib/client-ip.ts": penuh,
         "lib/qris.ts": penuh,
         "lib/services/time.ts": penuh,
       },
