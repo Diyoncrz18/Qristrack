@@ -1,6 +1,6 @@
 # web: server Next.js QRISTrack
 
-Folder ini adalah pengganti bertahap server Python (`server/`) dengan Next.js. Fase 1 memindahkan `/healthz`, respons 405/OPTIONS yang seragam, dan heartbeat listener. Fase 2 memindahkan seluruh jalur pembayaran HP (`/v1/listener/*`). Fase 3 memindahkan API merchant (`/api/v1/*` dan `/api/v2/*`). Fase 3 memindahkan API merchant (`/api/v1/*` dan `/api/v2/*`). Alasan dan rencananya ada di [spec migrasi](../docs/superpowers/specs/2026-12-19-migrasi-nextjs-design.md). Kontrak HTTP harus identik dengan server Python, yang tetap menjadi sumber kebenaran.
+Folder ini adalah pengganti bertahap server Python (`server/`) dengan Next.js. Fase 1 memindahkan `/healthz`, respons 405/OPTIONS yang seragam, dan heartbeat listener. Fase 2 memindahkan seluruh jalur pembayaran HP (`/v1/listener/*`). Fase 3 memindahkan API merchant (`/api/v1/*` dan `/api/v2/*`). Alasan dan rencananya ada di [spec migrasi](../docs/superpowers/specs/2026-12-19-migrasi-nextjs-design.md). Kontrak HTTP harus identik dengan server Python, yang tetap menjadi sumber kebenaran.
 
 Skema database dibuat oleh `server/db.py` (`db.init()`), bukan oleh Next.js. Next.js tidak pernah menjalankan DDL. Sejak fase 3 ini termasuk tabel `rate_hits`: jalankan server Python (yang memanggil `db.init()`) terhadap skema itu sebelum Next.js melayani permintaan.
 
@@ -44,7 +44,7 @@ $env:QT_SERVER_CMD = "node .next/standalone/server.js"; $env:QT_SERVER_CWD = "..
 Remove-Item Env:QT_SERVER_CMD, Env:QT_SERVER_CWD, Env:TEST_DATABASE_URL
 ```
 
-`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92, API merchant 84 (`test_contract_api.py`), API v2 40 (`test_api_v2.py`).
+`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92, API merchant 85 (`test_contract_api.py`), API v2 40 (`test_api_v2.py`).
 
 Ganti `test_contract_dasar.py` dengan `test_contract_listener.py`, `test_contract_bayar.py`, `test_contract_api.py`, atau `test_api_v2.py` untuk suite lain. Semua suite Next.js sekaligus: `python scripts/run_suites.py --mode nextjs` (dari akar repo, setelah build, dengan `TEST_DATABASE_URL`). Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.` (`test_api_v2.py`: `Semua N pemeriksaan API v2 lolos.`).
 
@@ -69,7 +69,7 @@ Keputusan fase 3 (lengkapnya di [rencana fase 3](../docs/superpowers/plans/2026-
 4. Pembuatan tagihan ber-`Idempotency-Key` berjalan dalam satu transaksi yang diawali advisory lock per merchant dan key.
 5. Long-poll memakai satu transaksi per putaran (tidur 1 detik). Batas 5 long-poll aktif per merchant dihitung per instans. Route v2 memakai `maxDuration = 60`.
 
-`TRUST_PROXY=1` dipakai untuk build standalone di belakang reverse proxy. Proxy itu wajib **menimpa** `X-Forwarded-For`, bukan menambahkan di belakangnya (di nginx: `proxy_set_header X-Forwarded-For $remote_addr;`, bukan `$proxy_add_x_forwarded_for`). Kalau hanya menambahkan, klien bisa memilih sendiri entri pertama dan lolos dari batas pairing. Vercel sudah menimpa header itu. Server Python tidak membaca `TRUST_PROXY`: ia memercayai `X-Forwarded-For` hanya dari peer loopback.
+`TRUST_PROXY=1` dipakai untuk build standalone di belakang reverse proxy. Proxy itu wajib **menimpa** `X-Forwarded-For`, bukan menambahkan di belakangnya (di nginx: `proxy_set_header X-Forwarded-For $remote_addr;`, bukan `$proxy_add_x_forwarded_for`). Kalau hanya menambahkan, klien bisa memilih sendiri entri pertama dan lolos dari batas pairing. Vercel sudah menimpa header itu. Port Next.js harus hanya bisa dijangkau lewat proxy itu, karena klien yang tersambung langsung bisa mengisi `X-Forwarded-For` sendiri. Server Python tidak membaca `TRUST_PROXY`: ia memercayai `X-Forwarded-For` hanya dari peer loopback.
 
 Perbedaan yang diterima dibanding server Python:
 
@@ -77,6 +77,7 @@ Perbedaan yang diterima dibanding server Python:
 - IPv6 berzona (`fe80::1%eth0`) menjadi `"unknown"`.
 - Header yang dikirim ganda digabung Node (`a, b`), sedangkan Python mengambil yang pertama.
 - `instance` pada problem kehilangan `?` kosong di ujung path.
+- `instance` dan routing v2 memakai URL yang dinormalisasi WHATWG: segmen titik diselesaikan (`/api/v2/x/../invoices` menampilkan daftar, Python menjawab 404), dan karakter seperti `'"<>` di query di-percent-encode di `instance`.
 - Karakter NUL di teks tetap 500 di kedua server sampai PR Python temuan fase 2 dicerminkan sebelum fase 6.
 - Node memangkas spasi di ujung nilai header (misalnya `X-API-Key`), Python tidak: key benar yang diikuti spasi diterima Next.js tetapi dijawab 401 oleh Python.
 - Next.js 16 menyisipkan `x-forwarded-proto: http` bila klien tidak mengirimnya, jadi `baseUrl` memperlakukan `http` seperti header yang tidak ada. `X-Forwarded-Proto: http` eksplisit pada host publik menghasilkan URL bayar `https`, sedangkan Python menghasilkan `http`.

@@ -765,14 +765,15 @@ try:
     th = threading.Thread(target=poll)
     t_start = time.time()
     th.start()
-    time.sleep(1.0)
+    time.sleep(0.5)  # di antara putaran poll (1 detik)
     if testdb.BACKEND == "postgres":
         hang = one("SELECT count(*) AS n FROM pg_stat_activity WHERE state = 'idle in transaction' "
-                   "AND pid <> pg_backend_pid()")["n"]
+                   "AND pid <> pg_backend_pid() AND datname = current_database() "
+                   "AND state_change < now() - interval '200 ms'")["n"]
         no_hang = hang == 0
     else:
-        # SQLite tidak punya pg_stat_activity: transaksi yang menggantung di sana
-        # menahan kunci tulis, jadi tulis dari luar harus langsung berhasil.
+        # SQLite memakai WAL: pembaca tidak memblokir penulis, jadi cek ini hanya
+        # menangkap transaksi tulis yang menggantung (tulis dari luar harus berhasil).
         t1 = time.time()
         try:
             testdb.execute("UPDATE merchants SET name=name WHERE id='m_ev'")
@@ -787,8 +788,16 @@ try:
     got = body(r).get("events", []) if r[0] == 200 else []
     check("long-poll menerima event", rc[0] == 200 and r[0] == 200 and len(got) == 1
           and got[0]["type"] == "payment.cancelled" and got[0]["data"]["invoice"]["id"] == "inv_e3"
-          and 1.5 <= lp.get("dt", 0) <= 8, (rc, r, lp.get("dt")))
+          and 1.5 <= lp.get("dt", 0) <= 4.5, (rc, r, lp.get("dt")))
     check("long-poll tanpa transaksi menggantung", no_hang, hang)
+
+    # 6 berurutan > batas 5 aktif per merchant: slot bocor membuat poll kembali tanpa menunggu.
+    waits = []
+    for _ in range(6):
+        t1 = time.time()
+        r = get_ev("?types=tipe.tidakada&wait=1")
+        waits.append((r[0], round(time.time() - t1, 3)))
+    check("long-poll melepas slot", all(s == 200 and d >= 0.9 for s, d in waits), waits)
 
     print(f"Semua {len(PASS)} pemeriksaan lolos.")
 finally:

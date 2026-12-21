@@ -91,7 +91,7 @@ server yang harus dijaga tetap hidup di PC atau VPS.
 ## Peta fase
 
 Setiap fase berakhir dengan suite kontrak yang lolos di kedua server dan
-bisa di-merge sendiri. Hanya fase 1 yang sudah punya rencana rinci.
+bisa di-merge sendiri. Fase 1, 2, dan 3 sudah punya rencana rinci di `docs/superpowers/plans/`.
 
 | Fase | Isi | Pagar selesai |
 |---|---|---|
