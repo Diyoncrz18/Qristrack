@@ -78,6 +78,7 @@ EKSTRAK = [
     ("v 3", None, [r"v\s{,2}(\d)"]),
     ("1x", None, [r"(\d)(?P=n)"]),
     ("Rp9", None, [r"[]a](\d)"]),
+    ("Rp1.000", None, [r"(?#a\)b)Rp(?P<n>[\d.]+)"]),
 ]
 
 
@@ -87,12 +88,20 @@ def _dinamis_statis():
     non_ascii = qris.build_tlv(
         [(t, "TOKO \u00e9" if t == "59" else v) for t, v in qris.parse_tlv(bawaan) if t != "63"]
     )
+    # tag 55 tepat setelah 53: cabang sisip-sebelum-55 di make_dynamic
+    sebelum_55 = []
+    for t, v in qris.parse_tlv(bawaan):
+        if t != "63":
+            sebelum_55.append((t, v))
+            if t == "53":
+                sebelum_55.append(("55", "02"))
     return [
         (bawaan, 12345),
         (qris.build_static_sample("QRIS TEST"), 40001),
         (qris.build_static_sample("WARUNG X", "BANDUNG"), 1),
         (ulang, 777),
         (qris.build_tlv(qris.parse_tlv(bawaan)[:-1] + [("55", "01")]), 100),
+        (qris.build_tlv(sebelum_55), 100),
         (bawaan, 0),
         (bawaan, -5),
         (qris.build_tlv([("00", "02"), ("01", "11")]), 1),

@@ -44,6 +44,7 @@ export function toInt(raw: string | null | undefined): number | null {
   return v !== null && v >= 1n && v <= MAX_AMOUNT ? Number(v) : null;
 }
 
+// shortcut: sama dengan _pattern_risky Python, belum menangkap grup berkuantor bersarang seperti ((\d+))+ atau ((\d|\d))+; diperbaiki dulu di Python lalu dicerminkan di sini sebelum fase 6
 export function patternRisky(p: string): boolean {
   const nested = pyRegex(NESTED_QUANT, false)!;
   return cpLen(p) > MAX_PATTERN_LEN || nested.test(p);

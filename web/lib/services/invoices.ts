@@ -125,7 +125,7 @@ export async function createInvoice(
         return insert(tx);
       });
     } catch (e) {
-      if ((e as { code?: string }).code !== "23505") throw e;
+      if ((e as { code?: string } | null)?.code !== "23505") throw e;
     }
   }
   if (invoiceId === null) throw new ApiError(400, "unique_code_exhausted");
@@ -143,7 +143,8 @@ export async function expireInvoices(merchantId: string): Promise<void> {
   for (const id of ids) {
     await withDb(async (tx) => {
       const [row] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${id}`;
-      await recordEvent(tx, merchantId, "payment.expired", Boolean(row.livemode ?? true), { invoice: await invoiceJson(tx, row) }, id);
+      const inv = await invoiceJson(tx, row);
+      await recordEvent(tx, merchantId, "payment.expired", inv.livemode, { invoice: inv }, id);
     });
   }
 }
@@ -156,7 +157,8 @@ export async function markInvoicePaid(merchantId: string, invoiceId: string): Pr
   if (!done) return false;
   await withDb(async (tx) => {
     const [row] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${invoiceId}`;
-    await recordEvent(tx, merchantId, "payment.paid", Boolean(row.livemode ?? true), { invoice: await invoiceJson(tx, row) }, invoiceId);
+    const inv = await invoiceJson(tx, row);
+    await recordEvent(tx, merchantId, "payment.paid", inv.livemode, { invoice: inv }, invoiceId);
   });
   return true;
 }

@@ -10,7 +10,7 @@ import { merchantConfig, refreshDeviceStates } from "./services/devices";
 import { createInvoice, expireInvoices, invoiceJson, markInvoicePaid, MAX_AMOUNT, type InvoiceRow } from "./services/invoices";
 import { processEvent } from "./services/payments";
 
-// Port int(x or 0) di server/http_app.py:820-829 dan 857-864; Task 8 memakainya lagi.
+// Port int(x or 0) di server/http_app.py:820-829 dan 857-864; dipakai bersama oleh check dan invoices.
 function amountArg(v: PyJson | undefined): bigint {
   const x = v ?? null;
   if (typeof x === "boolean" || (typeof x === "number" && !Number.isInteger(x))) throw new ApiError(400, "amount_invalid");

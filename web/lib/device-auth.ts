@@ -58,7 +58,7 @@ export async function authDevice(
   try {
     await tx`INSERT INTO seen_signatures (device_id, signature, seen_at) VALUES (${deviceId}, ${sig}, ${nowMs()})`;
   } catch (e) {
-    if ((e as { code?: string }).code === "23505") throw new ApiError(401, "signature_invalid", "replay terdeteksi");
+    if ((e as { code?: string } | null)?.code === "23505") throw new ApiError(401, "signature_invalid", "replay terdeteksi");
     throw e;
   }
   return device;

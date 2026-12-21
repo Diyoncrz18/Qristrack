@@ -75,7 +75,7 @@ export async function processEvent(device: DeviceRow, ev: { [k: string]: PyJson 
       return { result: { id: clientId, outcome, amount }, invoiceId, pkg, fresh: true };
     });
   } catch (e) {
-    if ((e as { code?: string }).code !== "23505") throw e;
+    if ((e as { code?: string } | null)?.code !== "23505") throw e;
     // Pengiriman ganda: transaksi batal, baca hasil yang sudah tersimpan.
     const existing = await withDb((tx) => stored(tx, eventId));
     if (!existing) throw e;

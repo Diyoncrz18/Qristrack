@@ -24,7 +24,7 @@ describe("pola bawaan", () => {
 });
 
 describe("extractAmount", () => {
-  it.each(vektor.ekstrak.map((e, i) => ({ ...e, i })))("vektor Python #$i $teks", ({ teks, pkg, pola, hasil }) => {
+  it.each(vektor.ekstrak.map((e, i) => ({ ...e, i })))("vektor Python #$i", ({ teks, pkg, pola, hasil }) => {
     expect(extractAmount(teks, pkg, pola ?? undefined)).toBe(hasil);
   });
   it("kunci prototipe bukan paket", () => {

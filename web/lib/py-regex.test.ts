@@ -25,6 +25,7 @@ const cocok: [string, string, string | null][] = [
   [String.raw`\.\*\/`, ".*/", ".*/"],
   [String.raw`\-`, "-", "-"],
   [String.raw`[a-c\d]+`, "xb1c", "b1c"],
+  [String.raw`(?#a\)b)x`, "x", "x"],
   [String.raw`[^a]+`, "ab", "b"],
   [String.raw`[]a]+`, "]a", "]a"],
   [String.raw`[\]\-^]+`, "-]^", "-]^"],

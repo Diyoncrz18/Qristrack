@@ -4,7 +4,7 @@ import { jsonBody } from "./body";
 import { cpLen, cpSlice, ndDigits, pyInt, pyStr, pyTruthy } from "./py";
 
 describe("pyInt", () => {
-  it.each(vektor.teks_int)("vektor Python $s", ({ s, hasil }) => {
+  it.each(vektor.teks_int.map((v, i) => ({ ...v, i })))("vektor Python #$i", ({ s, hasil }) => {
     expect(pyInt(s)).toEqual(hasil === null ? null : BigInt(hasil));
   });
   it("meniru int() Python", () => {
@@ -24,7 +24,7 @@ describe("ndDigits", () => {
 });
 
 describe("nilai JSON gaya Python", () => {
-  it.each(vektor.nilai_json)("vektor Python $json", ({ json, str, truthy }) => {
+  it.each(vektor.nilai_json.map((v, i) => ({ ...v, i })))("vektor Python #$i", ({ json, str, truthy }) => {
     const v = jsonBody(new TextEncoder().encode('{"v":' + json + "}")).v;
     expect(pyStr(v)).toBe(str);
     expect(pyTruthy(v)).toBe(truthy);

@@ -11,6 +11,11 @@ describe("hitRateLimit", () => {
     expect(hitRateLimit("k", 20, 300, T)).toBe(true);
   });
 
+  it("daftar hit per kunci dibatasi limit + 1 tanpa mengubah keputusan", () => {
+    for (let i = 0; i < 500; i++) expect(hitRateLimit("banjir", 20, 300, T)).toBe(i >= 20);
+    expect(rateHits.get("banjir")!.length).toBeLessThanOrEqual(21);
+  });
+
   it("hit setelah jendela lewat lolos lagi", () => {
     for (let i = 0; i < 21; i++) hitRateLimit("k", 20, 300, T);
     expect(hitRateLimit("k", 20, 300, T + 300_001)).toBe(false);

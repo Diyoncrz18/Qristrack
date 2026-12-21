@@ -2,7 +2,7 @@ import { PY_SPACE } from "./py";
 
 // Menerjemahkan pola `re` Python (str) ke RegExp JS (flag gu, plus i). null = Python menolak
 // atau terjemahan tidak ada; pemanggil memperlakukannya seperti re.error.
-// shortcut: \W/\S di dalam kelas, \N{...}, flag inline selain (?i) di awal, grup atomik/possessive,
+// shortcut: \W/\S di dalam kelas, \N{...}, flag inline selain (?i) di awal (termasuk (?i:...) berlingkup dan flag berulang atau tidak di awal), grup atomik/possessive,
 // kondisional (?(id)..) dianggap tak didukung (pola dilewati, Python memakainya); lookbehind lebar-variabel
 // dan rujukan ke grup yang belum tertutup diterima JS tetapi ditolak Python. Tingkatkan bila ada pola nyata.
 
@@ -157,9 +157,10 @@ function translate(p: string): { src: string; ignoreCase: boolean } | null {
           i = end + 1;
           out += `\\k<${name}>`;
         } else if (k === "#") {
-          const end = p.indexOf(")", i);
-          if (end < 0) return null;
-          i = end + 1;
+          // Tokenizer Python membaca "\)" sebagai satu token, jadi tidak menutup komentar.
+          while (i < p.length && p[i] !== ")") i += p[i] === "\\" ? 2 : 1;
+          if (i >= p.length) return null;
+          i += 1;
         } else if (k === "i" && i === 3 && p.startsWith("(?i)")) {
           next();
           ignoreCase = true;

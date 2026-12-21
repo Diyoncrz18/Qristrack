@@ -10,7 +10,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts"],
-      // listener.ts dan services/** dijaga suite kontrak mode nextjs, bukan ambang Vitest.
+      // listener.ts dan lib/services kecuali time.ts dijaga suite kontrak mode nextjs.
       exclude: ["lib/**/*.test.ts", "lib/listener.ts", "lib/services/!(time).ts"],
       thresholds: {
         lines: 90,
