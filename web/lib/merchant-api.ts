@@ -17,7 +17,8 @@ export async function handleV1(req: Request, method: "GET" | "POST"): Promise<Re
     }
     if (path === "/api/v1/invoices" && method === "POST") {
       const data = jsonBody(raw);
-      const payment = await createInvoice(merchant.id, amountArg(data.amount), data.description, data.qrisId);
+      const payment = await withDb(async (tx) =>
+        invoiceJson(tx, await createInvoice(tx, merchant.id, amountArg(data.amount), data.description, data.qrisId)));
       return json(201, { payment });
     }
     if (path === "/api/v1/invoices") {

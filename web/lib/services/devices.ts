@@ -43,6 +43,13 @@ export async function merchantConfig(tx: Tx, merchantId: string): Promise<Mercha
   };
 }
 
+// server/services.py:291-295 (any_device_online); device_online di 226-230, last_seen_at NULL/0 tidak lolos >=.
+export async function anyDeviceOnline(tx: Tx, merchantId: string): Promise<boolean> {
+  const [row] = await tx`SELECT 1 FROM devices WHERE merchant_id=${merchantId} AND revoked=0
+    AND last_seen_at>=${nowMs() - DEVICE_ONLINE_WINDOW_S * 1000} LIMIT 1`;
+  return row !== undefined;
+}
+
 // server/services.py:233-248 (device_online di 226-230)
 export async function refreshDeviceStates(tx: Tx, merchantId: string): Promise<void> {
   const rows = await tx`SELECT id, name, last_seen_at, online_state FROM devices

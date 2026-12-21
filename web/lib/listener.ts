@@ -96,7 +96,8 @@ export async function handleListener(req: Request, method: "GET" | "POST"): Prom
     }
     if (path === "/v1/listener/invoices" && method === "POST") {
       const data = jsonBody(raw);
-      const payment = await createInvoice(device.merchant_id, amountArg(data.amount), data.description, data.qrisId);
+      const payment = await withDb(async (tx) =>
+        invoiceJson(tx, await createInvoice(tx, device.merchant_id, amountArg(data.amount), data.description, data.qrisId)));
       return json(201, { payment });
     }
     if (path === "/v1/listener/invoices") {
