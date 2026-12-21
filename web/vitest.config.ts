@@ -10,8 +10,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts"],
-      // devices.ts dan events.ts dijaga suite kontrak mode nextjs, bukan ambang Vitest.
-      exclude: ["lib/**/*.test.ts", "lib/services/devices.ts", "lib/services/events.ts"],
+      // listener.ts dan services/** dijaga suite kontrak mode nextjs, bukan ambang Vitest.
+      exclude: ["lib/**/*.test.ts", "lib/listener.ts", "lib/services/**"],
       thresholds: {
         lines: 90,
         branches: 90,
@@ -20,6 +20,10 @@ export default defineConfig({
         "lib/http.ts": penuh,
         "lib/errors.ts": penuh,
         "lib/device-auth.ts": penuh,
+        "lib/rate-limit.ts": penuh,
+        "lib/py.ts": penuh,
+        "lib/body.ts": penuh,
+        "lib/qris.ts": penuh,
         "lib/services/time.ts": penuh,
       },
     },

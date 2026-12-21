@@ -40,3 +40,13 @@ describe("jsonBody", () => {
     expect(b.b).toBe(1);
   });
 });
+
+describe("readBody tanpa isi", () => {
+  it("tanpa header Content-Length: kosong", async () => {
+    const r = new Request("http://x/", { method: "POST" });
+    expect((await readBody(r, "POST")).length).toBe(0);
+  });
+  it("Content-Length 0: kosong", async () => {
+    expect((await readBody(post("0"), "POST")).length).toBe(0);
+  });
+});

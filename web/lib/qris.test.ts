@@ -18,3 +18,15 @@ describe("qris", () => {
     expect(buildTlv(parseTlv(vektor.sampel.bawaan))).toBe(vektor.sampel.bawaan);
   });
 });
+
+describe("qris cabang tepi", () => {
+  it("panjang TLV bukan angka ditolak", () => {
+    expect(() => parseTlv("00abxx")).toThrow("panjang tidak valid");
+  });
+  it("panjang TLV melebihi sisa payload ditolak", () => {
+    expect(() => parseTlv("000501")).toThrow("panjang tidak cocok");
+  });
+  it("tanpa tag 54 dan tanpa tag 55+: 54 ditaruh di akhir", () => {
+    expect(parseTlv(makeDynamic("000201010211", 1000)).map(([t]) => t)).toEqual(["00", "01", "54", "63"]);
+  });
+});

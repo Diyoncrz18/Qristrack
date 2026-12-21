@@ -37,3 +37,13 @@ describe("code point", () => {
     expect(cpSlice("😀😀", 1)).toBe("😀");
   });
 });
+
+describe("repr float dan string khusus", () => {
+  it("NaN dan tak hingga", () => {
+    expect(pyStr([Number.NaN, Infinity, -Infinity, 0.0, -0])).toBe("[nan, inf, -inf, 0.0, -0.0]");
+  });
+  it("karakter kontrol dan di luar BMP", () => {
+    expect(pyStr(["a\rb"])).toBe("['a\\rb']");
+    expect(pyStr(["\u{E0001}"])).toBe("['\\U000e0001']");
+  });
+});
