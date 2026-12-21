@@ -28,6 +28,7 @@ import id.qrislistener.app.health.HealthChecks
 import id.qrislistener.app.health.isTranssionBrand
 import id.qrislistener.app.listener.BgTestResult
 import id.qrislistener.app.listener.aliveTickFresh
+import id.qrislistener.app.listener.awakeEnough
 import id.qrislistener.app.listener.bgTestResult
 import id.qrislistener.app.ui.components.PrimaryButton
 import id.qrislistener.app.ui.components.SecondaryButton
@@ -49,7 +50,12 @@ fun BackgroundGuideCard(prefs: Prefs) {
         // Baca kesegaran dulu, baru nilai beku: detak menulis beku sebelum baseline baru.
         fresh = aliveTickFresh(prefs.aliveTickUptime, SystemClock.uptimeMillis())
         val r = bgTestResult(prefs.bgTestStartedAt, now, prefs.lastFrozenAt, prefs.lastFrozenGapMs)
-        if (r is BgTestResult.Passed && fresh && prefs.bgTestPassedAt < prefs.bgTestStartedAt) prefs.bgTestPassedAt = now
+        if (r is BgTestResult.Passed && fresh && awakeEnough(prefs.bgTestStartUptime, SystemClock.uptimeMillis()) && prefs.bgTestPassedAt < prefs.bgTestStartedAt) prefs.bgTestPassedAt = now
+    }
+    fun start() {
+        prefs.bgTestStartedAt = System.currentTimeMillis()
+        prefs.bgTestStartUptime = SystemClock.uptimeMillis()
+        evaluate()
     }
     // Evaluasi pertama setelah 3 detik, lalu tiap 10 detik.
     LaunchedEffect(Unit) {
@@ -90,11 +96,12 @@ fun BackgroundGuideCard(prefs: Prefs) {
         Spacer(Modifier.height(16.dp))
 
         val result = bgTestResult(prefs.bgTestStartedAt, now, prefs.lastFrozenAt, prefs.lastFrozenGapMs)
+        val awake = awakeEnough(prefs.bgTestStartUptime, SystemClock.uptimeMillis())
         Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
             when (result) {
                 BgTestResult.Idle -> Text(
-                    "Tes ini memastikan HP tidak membekukan QRISTrack. Setelah mulai, keluar dari aplikasi, " +
-                        "kunci layar, tunggu 5 menit, lalu buka QRISTrack lagi.",
+                    "Tes ini memastikan HP tidak membekukan QRISTrack. Setelah mulai, buka aplikasi lain dan " +
+                        "pakai HP seperti biasa dengan layar menyala selama 5 menit, lalu buka QRISTrack lagi.",
                     fontSize = 14.sp, color = body,
                 )
                 is BgTestResult.Running -> Text(
@@ -103,7 +110,9 @@ fun BackgroundGuideCard(prefs: Prefs) {
                 )
                 // Tahan "Lolos" sampai detak listener terbaru; pembekuan bisa baru dicatat setelah proses bangun.
                 BgTestResult.Passed -> if (!fresh) {
-                    Text("Memeriksa hasil tes...", fontSize = 14.sp, color = t.ink2)
+                    Text("Memeriksa hasil tes... Bila tidak berubah dalam 1 menit, pastikan akses notifikasi aktif, lalu ulangi tes.", fontSize = 14.sp, color = t.ink2)
+                } else if (!awake) {
+                    Text("Belum pasti: HP tertidur selama tes, jadi pembekuan tidak terukur. Ulangi dengan layar tetap menyala.", fontSize = 14.sp, color = t.ink2)
                 } else Text("Lolos: QRISTrack tetap berjalan selama 5 menit di latar.", fontSize = 14.sp, color = t.ok)
                 is BgTestResult.Failed -> Text(
                     "Gagal: HP membekukan QRISTrack selama ${result.gapMin} menit. Periksa lagi langkah di atas, lalu ulangi tes.",
@@ -113,10 +122,9 @@ fun BackgroundGuideCard(prefs: Prefs) {
         }
         Spacer(Modifier.height(12.dp))
         when (result) {
-            BgTestResult.Idle -> PrimaryButton("Mulai tes 5 menit", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
-            is BgTestResult.Running -> SecondaryButton("Batalkan tes", onClick = { prefs.bgTestStartedAt = 0; evaluate() })
-            BgTestResult.Passed -> if (fresh) SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
-            else -> SecondaryButton("Ulangi tes", onClick = { prefs.bgTestStartedAt = System.currentTimeMillis(); evaluate() })
+            BgTestResult.Idle -> PrimaryButton("Mulai tes 5 menit", onClick = ::start)
+            is BgTestResult.Running -> SecondaryButton("Batalkan tes", onClick = { prefs.bgTestStartedAt = 0; prefs.bgTestStartUptime = 0; evaluate() })
+            else -> SecondaryButton("Ulangi tes", onClick = ::start)
         }
     }
 }

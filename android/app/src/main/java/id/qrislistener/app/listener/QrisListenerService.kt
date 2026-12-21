@@ -141,14 +141,14 @@ class QrisListenerService : NotificationListenerService() {
                 val el = SystemClock.elapsedRealtime()
                 val gap = frozenGapMs(p.aliveTickUptime, p.aliveTickElapsed, up, el)
                 if (gap > 0) {
-                    p.lastFrozenAt = System.currentTimeMillis()
-                    p.lastFrozenGapMs = gap
+                    p.recordFreeze(System.currentTimeMillis(), gap)
                 }
                 p.aliveTickUptime = up
                 p.aliveTickElapsed = el
                 delay(ALIVE_TICK_MS)
             }
         }
+        heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             while (true) {
                 delay(Prefs(this@QrisListenerService).heartbeatSeconds() * 1000L)
@@ -220,8 +220,8 @@ class QrisListenerService : NotificationListenerService() {
         }
     }
 
-    // Notifikasi status hanya pelengkap: kegagalannya tidak boleh mematikan listener,
-    // tetapi dicatat supaya tab Status bisa memberi tahu kasir.
+    // Gagal memulai foreground tidak melempar ke pemanggil, tetapi dicatat supaya tab Status
+    // bisa memperingatkan kasir; listener tidak dijamin tetap hidup tanpanya.
     private fun tryStartForeground() {
         val prefs = Prefs(this)
         runCatching { startForegroundStatus() }

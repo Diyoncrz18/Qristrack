@@ -27,4 +27,9 @@ class FreezeDetectorTest {
     @Test fun aliveTick_staleAfterThaw() = assertFalse(aliveTickFresh(10_000, 100_001))
     @Test fun aliveTick_noBaseline() = assertFalse(aliveTickFresh(0, 50_000))
     @Test fun aliveTick_reboot() = assertFalse(aliveTickFresh(500_000, 20_000))
+    @Test fun awake_enoughAfterTwoMinutes() = assertTrue(awakeEnough(10_000, 130_000))
+    @Test fun awake_sleptMostOfTest() = assertFalse(awakeEnough(10_000, 30_000))
+    @Test fun awake_noStart() = assertFalse(awakeEnough(0, 500_000))
+    @Test fun awake_reboot() = assertFalse(awakeEnough(500_000, 20_000))
+    @Test fun futureFreeze_isNotRecent() = assertEquals(0L, recentFrozenMinutes(5_000, 240_000, 2_000, 0))
 }

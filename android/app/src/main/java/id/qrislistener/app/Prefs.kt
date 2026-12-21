@@ -78,6 +78,12 @@ class Prefs(context: Context) {
     var bgTestStartedAt: Long
         get() = prefs.getLong("bgTestStartedAt", 0)
         set(v) = prefs.edit().putLong("bgTestStartedAt", v).apply()
+    var bgTestStartUptime: Long
+        get() = prefs.getLong("bgTestStartUptime", 0)
+        set(v) = prefs.edit().putLong("bgTestStartUptime", v).apply()
+    /** Satu penulisan untuk dua nilai: pembaca tidak pernah melihat waktu baru dengan jeda lama. */
+    fun recordFreeze(at: Long, gapMs: Long) =
+        prefs.edit().putLong("lastFrozenAt", at).putLong("lastFrozenGapMs", gapMs).apply()
     var bgTestPassedAt: Long
         get() = prefs.getLong("bgTestPassedAt", 0)
         set(v) = prefs.edit().putLong("bgTestPassedAt", v).apply()

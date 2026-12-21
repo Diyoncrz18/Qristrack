@@ -26,8 +26,10 @@ class StatusLogicTest {
     }
     @Test fun keepAliveFailed_winsOverFrozen() =
         assertTrue(heroFor(true, true, 4, false, NOW, NOW, "").body.startsWith("Android tidak mengizinkan"))
-    @Test fun frozen_winsOverClock() =
-        assertTrue(heroFor(true, false, 4, true, NOW, NOW, "").body.startsWith("HP sempat membekukan"))
+    @Test fun clockWrong_winsOverFrozen() =
+        assertTrue(heroFor(true, false, 4, true, NOW, NOW, "").body.startsWith("Jam HP tidak sinkron"))
+    @Test fun stale_winsOverFrozen() =
+        assertEquals("Koneksi bermasalah", heroFor(true, false, 4, false, NOW - STALE_MS - 1, NOW, "8 menit lalu").title)
     @Test fun clockWrong_isWarn() {
         val h = heroFor(true, false, 0, true, NOW - 1_000, NOW, "")
         assertEquals("Perlu tindakan", h.title); assertEquals(Tone.WARN, h.tone)

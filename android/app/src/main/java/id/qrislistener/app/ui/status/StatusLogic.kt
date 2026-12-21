@@ -25,11 +25,6 @@ fun heroFor(
         "Android tidak mengizinkan QRISTrack tetap berjalan, jadi pembayaran baru terbaca saat aplikasi dibuka. Izinkan QRISTrack berjalan di latar belakang di pengaturan baterai HP, lalu buka aplikasi ini lagi.",
         Tone.BAD
     )
-    frozenMin > 0 -> Hero(
-        "Perlu tindakan",
-        "HP sempat membekukan QRISTrack selama $frozenMin menit, jadi pembayaran terlambat terbaca. Buka Pengaturan, Izin HP, lalu ikuti langkah penghematan daya.",
-        Tone.BAD
-    )
     clockWrong -> Hero(
         "Perlu tindakan",
         "Jam HP tidak sinkron dengan server. Aktifkan waktu otomatis di pengaturan HP agar tanda tangan keamanan diterima.",
@@ -44,6 +39,11 @@ fun heroFor(
         "Koneksi bermasalah",
         "Server belum terjangkau sejak $since. Periksa internet HP dan alamat server.",
         Tone.WARN
+    )
+    frozenMin > 0 -> Hero(
+        "Perlu tindakan",
+        "HP sempat membekukan QRISTrack selama $frozenMin menit, jadi pembayaran terlambat terbaca. Buka Pengaturan, Izin HP, lalu ikuti panduan \"Supaya tetap jalan di latar\".",
+        Tone.BAD
     )
     else -> Hero("Mendengarkan", "Siap membaca notifikasi pembayaran dan meneruskannya ke server.", Tone.OK)
 }
