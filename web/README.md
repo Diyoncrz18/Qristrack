@@ -44,19 +44,19 @@ $env:QT_SERVER_CMD = "node .next/standalone/server.js"; $env:QT_SERVER_CWD = "..
 Remove-Item Env:QT_SERVER_CMD, Env:QT_SERVER_CWD, Env:TEST_DATABASE_URL
 ```
 
-`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 89.
+`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92.
 
 Ganti `test_contract_dasar.py` dengan `test_contract_listener.py` atau `test_contract_bayar.py` untuk suite lain. Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.`
 
 ## Fase 2: jalur pembayaran HP
 
-Endpoint listener yang sudah pindah: `pair`, `events` (parser DANA ketat), `check`, tagihan listener (`invoices`), dan tandai lunas, termasuk `record_event` dan antrean `webhook_deliveries`. `test_contract_bayar.py` (89 pemeriksaan, port 8790) lolos di Python SQLite, Python Postgres, dan Next.js.
+Endpoint listener yang sudah pindah: `pair`, `events` (parser DANA ketat), `check`, tagihan listener (`invoices`), dan tandai lunas, termasuk `record_event` dan antrean `webhook_deliveries`. `test_contract_bayar.py` (92 pemeriksaan, port 8790) lolos di Python SQLite, Python Postgres, dan Next.js.
 
 Keputusan fase 2:
 
 1. Notifikasi dan percobaan pertama webhook pindah ke fase 4, bersama pelindung SSRF. Fase 2 hanya mengantrekan `webhook_deliveries` seperti Python.
 2. Pembatas laju pairing disimpan di memori proses sampai fase 3 memindahkannya ke Postgres.
-3. IP klien adalah entri pertama `X-Forwarded-For` bila sah, selain itu `"unknown"`.
+3. IP klien adalah entri pertama `X-Forwarded-For` bila sah, selain itu `"unknown"`. Header dipercaya apa adanya: aman di Vercel (header ditimpa), bisa dipalsukan pada build standalone tanpa proxy, dan ejaan IPv6 tidak dinormalkan seperti `str(ip_address(...))` Python. Fase 3 menambah aturan proxy tepercaya dan batas gagal pairing yang tidak bergantung IP.
 
 Parser DANA, QRIS, dan semantik `int()`/`json` Python dipakai ulang lewat vektor kebenaran `web/lib/vektor-python.json`. Bangun ulang dengan generator di `server/`:
 

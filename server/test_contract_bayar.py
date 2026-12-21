@@ -80,6 +80,8 @@ def signed(path, body, method="POST", device="d_bayar", secret=SECRET):
             if (device, sig) not in _used_sigs:
                 _used_sigs.add((device, sig))
                 break
+        else:
+            raise RuntimeError("tanda tangan habis")
     return {"X-KQ-Device": device, "X-KQ-Timestamp": ts, "X-KQ-Signature": sig}
 
 
@@ -384,6 +386,8 @@ try:
         "createdAt", "expiresAt", "paidAt", "qrString", "qrisLabel"}
         and p["qrisLabel"] == "Kasir A" and p["referenceId"] == ""
         and p["qrString"] == make_dynamic(build_static_sample("TOKO A"), 10001), str(p))
+    s, b = call("POST", CK, {"amount": 10001}, "d_lain")
+    check("check tidak melihat event merchant lain", s == 200 and json.loads(b)["found"] is False, str((s, b)))
     s, b = call("POST", CK, {"amount": 77777})
     j = json.loads(b)
     check("check: event tanpa tagihan", s == 200 and j["found"] is True and j["payment"] is None
@@ -463,6 +467,7 @@ try:
     s, j = mk({"amount": 1000}, "d_lain")
     check("tanpa QRIS: qrString kosong", s == 201 and j["payment"]["qrString"] == ""
           and j["payment"]["qrisLabel"] == "", str((s, j)))
+    id_lain = j["payment"]["id"]
 
     bar = threading.Barrier(2)
     res = []
@@ -485,6 +490,7 @@ try:
     ca = [x["createdAt"] for x in pays]
     check("daftar tagihan", s == 200 and len(pays) == 50 and ca == sorted(ca, reverse=True)
           and [x["status"] for x in pays if x["id"] == "inv_kedaluwarsa"] == ["expired"], str((s, len(pays))))
+    check("daftar tagihan tanpa tagihan merchant lain", all(x["id"] != id_lain for x in pays))
     exp = [x for x in api_events("m_bayar", "payment.expired") if x["data"]["invoice"]["id"] == "inv_kedaluwarsa"]
     check("kedaluwarsa tercatat", len(exp) == 1
           and one("SELECT status FROM invoices WHERE id='inv_kedaluwarsa'")["status"] == "expired")
@@ -513,6 +519,12 @@ try:
         check(name, s == 404 and err(b) == e("invoice_not_found"), str((s, b)))
     check("milik merchant lain: status tetap pending",
           one("SELECT status FROM invoices WHERE id='inv_orang'")["status"] == "pending")
+    ev_lain = {"id": "ev-lain-1", "pkg": "id.dana", "title": "Pembayaran Masuk",
+               "text": "Rp80.004 diterima di Gorengan Leon.", "postedAt": now}
+    s, j = send_ev(ev_lain)
+    check("event tidak melunasi tagihan merchant lain", s == 200
+          and j["results"] == [{"id": "ev-lain-1", "outcome": "unmatched", "amount": 80004}]
+          and one("SELECT status FROM invoices WHERE id='inv_orang'")["status"] == "pending", str((s, j)))
     s, b = call("POST", MP("inv_exp"), "")
     check("tagihan kedaluwarsa diterima", s == 200
           and one("SELECT status FROM invoices WHERE id='inv_exp'")["status"] == "paid", str((s, b)))
