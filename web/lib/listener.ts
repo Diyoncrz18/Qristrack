@@ -4,9 +4,23 @@ import { jsonBody, readBody } from "./body";
 import { authDevice } from "./device-auth";
 import { ApiError, apiErrorResponse } from "./errors";
 import { json } from "./http";
-import { cpSlice } from "./py";
+import { cpSlice, pyInt, pyTruthy, type PyJson } from "./py";
 import { clientIp, hitRateLimit } from "./rate-limit";
 import { merchantConfig, refreshDeviceStates } from "./services/devices";
+import { invoiceJson, MAX_AMOUNT, type InvoiceRow } from "./services/invoices";
+import { processEvent } from "./services/payments";
+
+// Port int(x or 0) di server/http_app.py:820-829 dan 857-864; Task 8 memakainya lagi.
+function amountArg(v: PyJson | undefined): bigint {
+  const x = v ?? null;
+  if (typeof x === "boolean" || (typeof x === "number" && !Number.isInteger(x))) throw new ApiError(400, "amount_invalid");
+  if (!pyTruthy(x)) return 0n;
+  if (typeof x === "bigint") return x;
+  if (typeof x === "number") return BigInt(x);
+  const n = typeof x === "string" ? pyInt(x) : null;
+  if (n === null) throw new ApiError(400, "amount_invalid");
+  return n;
+}
 
 // Metadata HP dipotong per code point; surrogate tunggal diganti U+FFFD (services._clean_text).
 const clean = (s: string, n: number): string => cpSlice(s.toWellFormed(), n);
@@ -58,6 +72,37 @@ export async function handleListener(req: Request, method: "GET" | "POST"): Prom
       return await withDb(async (tx) => {
         await tx`UPDATE devices SET last_heartbeat = ${text} WHERE id = ${device.id}`;
         return json(200, { config: await merchantConfig(tx, device.merchant_id), sleeping: false });
+      });
+    }
+    if (path === "/v1/listener/events" && method === "POST") {
+      const events = jsonBody(raw).events ?? null;
+      const list = pyTruthy(events) ? events : [];
+      if (!Array.isArray(list) || list.some((ev) => typeof ev !== "object" || ev === null || Array.isArray(ev))) {
+        throw new ApiError(400, "events_invalid");
+      }
+      if (list.length > 50 || raw.length > 49_152) throw new ApiError(413, "batch_too_large");
+      const results = [];
+      for (const ev of list) results.push(await processEvent(device, ev as { [k: string]: PyJson }));
+      return json(200, { results });
+    }
+    if (path === "/v1/listener/check" && method === "POST") {
+      const amount = amountArg(jsonBody(raw).amount);
+      if (amount < 0n || amount > BigInt(MAX_AMOUNT)) throw new ApiError(400, "amount_invalid");
+      const since = nowMs() - 30 * 24 * 3600 * 1000;
+      return await withDb(async (tx) => {
+        const events = await tx`SELECT * FROM events WHERE merchant_id=${device.merchant_id} AND amount=${Number(amount)}
+          AND received_at>=${since} ORDER BY received_at DESC LIMIT 20`;
+        let payment = null;
+        for (const e of events) {
+          if (!e.invoice_id) continue;
+          const [inv] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${e.invoice_id}`;
+          if (inv) { payment = await invoiceJson(tx, inv); break; }
+        }
+        return json(200, {
+          found: events.length > 0,
+          events: events.map((e) => ({ id: e.id, pkg: e.pkg, amount: e.amount, outcome: e.outcome, postedAt: e.posted_at })),
+          payment,
+        });
       });
     }
     throw new ApiError(404, "not_found");
