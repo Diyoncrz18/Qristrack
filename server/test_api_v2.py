@@ -80,9 +80,9 @@ try:
             r.add_header(k, v)
         try:
             with urllib.request.urlopen(r) as resp:
-                return resp.status, dict(resp.headers), resp.read().decode()
+                return resp.status, resp.headers, resp.read().decode()
         except urllib.error.HTTPError as e:
-            return e.code, dict(e.headers), e.read().decode()
+            return e.code, e.headers, e.read().decode()
 
     # 401 problem+json
     status, headers, text = api("GET", "/api/v2/invoices", key=None)
