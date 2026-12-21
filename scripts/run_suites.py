@@ -21,7 +21,8 @@ _API = ["server/test_contract_dasar.py", "server/test_contract_listener.py",
         "server/test_e2e.py", "server/test_api_v2.py", "server/test_superior.py",
         "server/test_db_compat.py", "server/test_parity.py"]
 SUITES: dict[str, list[str]] = {
-    "sqlite": ["server/test_testdb_switch.py", "server/test_unit_pure.py", "server/test_unit_db.py"]
+    "sqlite": ["server/test_testdb_switch.py", "server/test_unit_pure.py", "server/test_unit_db.py",
+               "server/test_vektor_web.py"]
               + _API + ["mcp/test_mcp.py"],
     "postgres": list(_API),
     "nextjs": ["server/test_contract_dasar.py", "server/test_contract_listener.py"],

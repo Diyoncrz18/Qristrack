@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { ApiError } from "./errors";
 import { nowMs, type Tx } from "./db";
+import { pyInt } from "./py";
 
 const TIMESTAMP_WINDOW = 300; // detik
 
@@ -22,9 +23,6 @@ export function expectedSignature(secret: Uint8Array, ts: string, method: string
   return createHmac("sha256", secret).update(`${ts}\n${method}\n${path}\n${body}`, "utf8").digest("hex");
 }
 
-// Meniru int(str) Python: spasi tepi dibuang, tanda opsional, digit dengan garis bawah antar-digit.
-export const isIntString = (s: string): boolean => /^[+-]?\d+(_\d+)*$/.test(s.trim());
-
 // Port server/security.py:131-166 (auth_device), urutan dan galat sama.
 export async function authDevice(
   tx: Tx,
@@ -40,8 +38,9 @@ export async function authDevice(
   const device = rows[0];
   if (!device) throw new ApiError(401, "device_unknown");
   if (device.revoked) throw new ApiError(403, "device_revoked");
-  if (!isIntString(ts)) throw new ApiError(401, "signature_invalid");
-  const tsNum = Number(ts.trim().replaceAll("_", ""));
+  const tsInt = pyInt(ts);
+  if (tsInt === null) throw new ApiError(401, "signature_invalid");
+  const tsNum = Number(tsInt);
   if (Math.abs(Math.floor(nowMs() / 1000) - tsNum) > TIMESTAMP_WINDOW) {
     throw new ApiError(401, "signature_invalid", "timestamp di luar jendela 300 detik");
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readBody } from "./body";
+import { jsonBody, readBody } from "./body";
 import { ApiError } from "./errors";
 
 const post = (cl: string, body?: string) =>
@@ -20,5 +20,23 @@ describe("readBody", () => {
   });
   it("POST 2 byte", async () => {
     expect((await readBody(post("2", "{}"), "POST")).length).toBe(2);
+  });
+});
+
+describe("jsonBody", () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  it("kosong menjadi {}", () => {
+    expect(jsonBody(new Uint8Array())).toEqual({});
+  });
+  it.each([["[1]"], ["null"], ["{"], ["\ufeff{}"]])("%s: 400 invalid_json", (t) => {
+    expect(() => jsonBody(enc(t))).toThrowError(expect.objectContaining({ status: 400, code: "invalid_json" }));
+  });
+  it("byte 0xff: 400 invalid_json", () => {
+    expect(() => jsonBody(new Uint8Array([0xff]))).toThrowError(expect.objectContaining({ status: 400, code: "invalid_json" }));
+  });
+  it("bulat bigint, pecahan number", () => {
+    const b = jsonBody(enc('{"a":1,"b":1.0}'));
+    expect(b.a).toBe(1n);
+    expect(b.b).toBe(1);
   });
 });
