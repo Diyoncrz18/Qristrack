@@ -10,8 +10,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts"],
-      // listener.ts, rate-limit.ts, dan lib/services kecuali time.ts dijaga suite kontrak mode nextjs.
-      exclude: ["lib/**/*.test.ts", "lib/listener.ts", "lib/rate-limit.ts", "lib/services/!(time).ts"],
+      // listener.ts, rate-limit.ts, api-keys.ts, merchant-api.ts, dan lib/services kecuali time.ts dijaga suite kontrak mode nextjs.
+      exclude: ["lib/**/*.test.ts", "lib/listener.ts", "lib/rate-limit.ts", "lib/api-keys.ts", "lib/merchant-api.ts", "lib/services/!(time).ts"],
       thresholds: {
         lines: 90,
         branches: 90,

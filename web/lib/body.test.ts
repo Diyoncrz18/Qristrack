@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jsonBody, readBody } from "./body";
+import { jsonBody, readBody, amountArg } from "./body";
 import { ApiError } from "./errors";
 
 const post = (cl: string, body?: string) =>
@@ -48,5 +48,13 @@ describe("readBody tanpa isi", () => {
   });
   it("Content-Length 0: kosong", async () => {
     expect((await readBody(post("0"), "POST")).length).toBe(0);
+  });
+});
+
+describe("amountArg", () => {
+  it("mengikuti int(x or 0) Python", () => {
+    for (const v of [undefined, null, "", 0, 0n, []]) expect(amountArg(v)).toBe(0n);
+    for (const v of [5n, 5, " 5 "]) expect(amountArg(v)).toBe(5n);
+    for (const v of [true, false, 1.5, "1.5", [1], { a: 1n }]) expect(() => amountArg(v)).toThrow("amount_invalid");
   });
 });
