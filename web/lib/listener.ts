@@ -7,7 +7,7 @@ import { json } from "./http";
 import { cpSlice, pyInt, pyTruthy, type PyJson } from "./py";
 import { clientIp, hitRateLimit } from "./rate-limit";
 import { merchantConfig, refreshDeviceStates } from "./services/devices";
-import { invoiceJson, MAX_AMOUNT, type InvoiceRow } from "./services/invoices";
+import { createInvoice, expireInvoices, invoiceJson, markInvoicePaid, MAX_AMOUNT, type InvoiceRow } from "./services/invoices";
 import { processEvent } from "./services/payments";
 
 // Port int(x or 0) di server/http_app.py:820-829 dan 857-864; Task 8 memakainya lagi.
@@ -104,6 +104,23 @@ export async function handleListener(req: Request, method: "GET" | "POST"): Prom
           payment,
         });
       });
+    }
+    if (path === "/v1/listener/invoices" && method === "POST") {
+      const data = jsonBody(raw);
+      const payment = await createInvoice(device.merchant_id, amountArg(data.amount), data.description, data.qrisId);
+      return json(201, { payment });
+    }
+    if (path === "/v1/listener/invoices") {
+      await expireInvoices(device.merchant_id);
+      return await withDb(async (tx) => {
+        const rows = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE merchant_id=${device.merchant_id}
+          ORDER BY created_at DESC LIMIT 50`;
+        return json(200, { payments: await Promise.all(rows.map((r) => invoiceJson(tx, r))) });
+      });
+    }
+    if (path.startsWith("/v1/listener/invoices/") && path.endsWith("/mark-paid") && method === "POST") {
+      if (!(await markInvoicePaid(device.merchant_id, path.split("/")[4]))) throw new ApiError(404, "invoice_not_found");
+      return json(200, { ok: true });
     }
     throw new ApiError(404, "not_found");
   } catch (e) {
