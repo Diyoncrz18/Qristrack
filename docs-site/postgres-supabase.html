@@ -27,7 +27,7 @@
 <pre data-lang="bash"><code>pip install -r server/requirements.txt
 export DATABASE_URL='postgresql://qris_app.&lt;project-ref&gt;:&lt;password&gt;@&lt;host&gt;:5432/postgres?sslmode=require'
 python3 server/main.py</code></pre>
-<p>Saat start, server membuat 16 tabel di skema <code>DB_SCHEMA</code> (bawaan <code>qris</code>) dengan RLS aktif, dan mencabut hak <code>anon</code> serta <code>authenticated</code>.</p>
+<p>Saat start, server membuat 17 tabel di skema <code>DB_SCHEMA</code> (bawaan <code>qris</code>) dengan RLS aktif, dan mencabut hak <code>anon</code> serta <code>authenticated</code>.</p>
 
 <h2>Menyiapkan Supabase</h2>
 <p>Supabase menyediakan Postgres terkelola, tetapi QRISTrack tidak memakai Supabase API, Auth, atau Storage. Server tersambung langsung ke database lewat connection string, memakai role sendiri bernama <code>qris_app</code> dan skema terpisah bernama <code>qris</code>. Dengan begitu data QRISTrack tidak bercampur dengan tabel lain dan tidak terbuka lewat REST API Supabase.</p>

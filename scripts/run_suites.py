@@ -27,7 +27,7 @@ SUITES: dict[str, list[str]] = {
               + _API + ["mcp/test_mcp.py"],
     "postgres": list(_API),
     "nextjs": ["server/test_contract_dasar.py", "server/test_contract_listener.py",
-               "server/test_contract_bayar.py", "server/test_contract_api.py"],
+               "server/test_contract_bayar.py", "server/test_contract_api.py", "server/test_api_v2.py"],
 }
 
 # Port yang dipakai suite. 8791 (live) dan 8795 (pratinjau) sengaja tidak masuk.

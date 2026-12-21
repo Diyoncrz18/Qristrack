@@ -26,7 +26,7 @@ def server_env(port: int, suite: str, db_file: str) -> dict:
     env = dict(os.environ, PORT=str(port), HOST="127.0.0.1",
                ALLOW_REGISTRATION="1", ALLOW_LOCAL_WEBHOOKS="1",
                BACKUP_INTERVAL_HOURS="0",
-               TRUST_PROXY="1",  # Next.js: percayai X-Forwarded-For dari suite; Python mengabaikannya
+               TRUST_PROXY="1",  # hanya dibaca Next.js; Python memercayai XFF dari peer loopback
                HOSTNAME="127.0.0.1")  # dibaca server.js standalone Next.js
     if BACKEND == "postgres":
         env.update(DATABASE_URL=URL, DB_SCHEMA=f"test_{suite}")
