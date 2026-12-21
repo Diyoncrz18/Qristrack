@@ -1,6 +1,6 @@
 # web: server Next.js QRISTrack
 
-Folder ini adalah pengganti bertahap server Python (`server/`) dengan Next.js. Fase 1 hanya memindahkan `/healthz`, respons 405/OPTIONS yang seragam, dan heartbeat listener. Alasan dan rencananya ada di [spec migrasi](../docs/superpowers/specs/2026-12-19-migrasi-nextjs-design.md). Kontrak HTTP harus identik dengan server Python, yang tetap menjadi sumber kebenaran.
+Folder ini adalah pengganti bertahap server Python (`server/`) dengan Next.js. Fase 1 memindahkan `/healthz`, respons 405/OPTIONS yang seragam, dan heartbeat listener. Fase 2 memindahkan seluruh jalur pembayaran HP (`/v1/listener/*`). Alasan dan rencananya ada di [spec migrasi](../docs/superpowers/specs/2026-12-19-migrasi-nextjs-design.md). Kontrak HTTP harus identik dengan server Python, yang tetap menjadi sumber kebenaran.
 
 Skema database dibuat oleh `server/db.py` (`db.init()`), bukan oleh Next.js. Next.js tidak pernah menjalankan DDL.
 
@@ -29,7 +29,7 @@ Hasilnya build standalone di `web/.next/standalone/`.
 
 ## Suite kontrak terhadap Next.js
 
-Jalankan dari `server/`. Port uji: 8788 (`test_contract_dasar.py`) dan 8789 (`test_contract_listener.py`). Jangan memakai 8791 (server produksi) atau 8795 (pratinjau): kedua port itu milik layanan nyata, dan suite menjalankan server uji yang menulis data.
+Jalankan dari `server/`. Port uji: 8788 (`test_contract_dasar.py`), 8789 (`test_contract_listener.py`), dan 8790 (`test_contract_bayar.py`). Jangan memakai 8791 (server produksi) atau 8795 (pratinjau): kedua port itu milik layanan nyata, dan suite menjalankan server uji yang menulis data.
 
 ```powershell
 cd server
@@ -44,6 +44,24 @@ $env:QT_SERVER_CMD = "node .next/standalone/server.js"; $env:QT_SERVER_CWD = "..
 Remove-Item Env:QT_SERVER_CMD, Env:QT_SERVER_CWD, Env:TEST_DATABASE_URL
 ```
 
-`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31.
+`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 89.
 
-Ganti `test_contract_dasar.py` dengan `test_contract_listener.py` untuk suite listener. Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.`
+Ganti `test_contract_dasar.py` dengan `test_contract_listener.py` atau `test_contract_bayar.py` untuk suite lain. Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.`
+
+## Fase 2: jalur pembayaran HP
+
+Endpoint listener yang sudah pindah: `pair`, `events` (parser DANA ketat), `check`, tagihan listener (`invoices`), dan tandai lunas, termasuk `record_event` dan antrean `webhook_deliveries`. `test_contract_bayar.py` (89 pemeriksaan, port 8790) lolos di Python SQLite, Python Postgres, dan Next.js.
+
+Keputusan fase 2:
+
+1. Notifikasi dan percobaan pertama webhook pindah ke fase 4, bersama pelindung SSRF. Fase 2 hanya mengantrekan `webhook_deliveries` seperti Python.
+2. Pembatas laju pairing disimpan di memori proses sampai fase 3 memindahkannya ke Postgres.
+3. IP klien adalah entri pertama `X-Forwarded-For` bila sah, selain itu `"unknown"`.
+
+Parser DANA, QRIS, dan semantik `int()`/`json` Python dipakai ulang lewat vektor kebenaran `web/lib/vektor-python.json`. Bangun ulang dengan generator di `server/`:
+
+```powershell
+cd server
+python test_vektor_web.py          # bandingkan dengan berkas, harus lolos
+python test_vektor_web.py --tulis  # tulis ulang setelah mengubah kasus atau kode Python yang divektorkan
+```
