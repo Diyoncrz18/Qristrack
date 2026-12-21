@@ -5,7 +5,8 @@ import { authDevice } from "./device-auth";
 import { ApiError, apiErrorResponse } from "./errors";
 import { json } from "./http";
 import { cpSlice, pyInt, pyTruthy, type PyJson } from "./py";
-import { clientIp, hitRateLimit } from "./rate-limit";
+import { clientIp } from "./client-ip";
+import { hitRate } from "./rate-limit";
 import { merchantConfig, refreshDeviceStates } from "./services/devices";
 import { createInvoice, expireInvoices, invoiceJson, markInvoicePaid, MAX_AMOUNT, type InvoiceRow } from "./services/invoices";
 import { processEvent } from "./services/payments";
@@ -27,7 +28,7 @@ const clean = (s: string, n: number): string => cpSlice(s.toWellFormed(), n);
 
 // Port server/http_app.py:723-789. Setiap c.commit() Python = satu withDb.
 async function pair(req: Request, raw: Uint8Array): Promise<Response> {
-  if (hitRateLimit(`pair:${clientIp(req.headers)}`, 20, 300)) {
+  if ((await hitRate("pair:" + clientIp(req.headers), 300)).count > 20) {
     throw new ApiError(429, "rate_limited", "Terlalu banyak percobaan pairing.");
   }
   const data = jsonBody(raw);

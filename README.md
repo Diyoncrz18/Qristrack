@@ -386,7 +386,7 @@ mengganti database; server tetap perlu proses yang berjalan terus.
 
 Pasang dependensi (hanya perlu untuk mode Postgres; image Docker sudah
 memasangnya): `pip install -r server/requirements.txt`.
-`db.init()` membuat 16 tabel dengan RLS aktif dan mencabut hak
+`db.init()` membuat 17 tabel dengan RLS aktif dan mencabut hak
 `anon`/`authenticated`.
 
 ### Menyiapkan Supabase
