@@ -1,23 +1,11 @@
 import { nowMs, withDb } from "../../../../lib/db";
-import { authDevice, isIntString } from "../../../../lib/device-auth";
+import { readBody } from "../../../../lib/body";
+import { authDevice } from "../../../../lib/device-auth";
 import { ApiError, apiErrorResponse } from "../../../../lib/errors";
 import { json, unsupported } from "../../../../lib/http";
 import { merchantConfig, refreshDeviceStates } from "../../../../lib/services/devices";
 
 export const dynamic = "force-dynamic";
-
-const BODY_LIMIT = 65_536;
-
-// Port server/http_app.py:383-391 (_body): hanya POST, sebelum routing.
-async function readBody(req: Request, method: string): Promise<Uint8Array> {
-  if (method !== "POST") return new Uint8Array();
-  const cl = req.headers.get("Content-Length") || "0";
-  if (!isIntString(cl)) throw new ApiError(400, "bad_content_length");
-  const length = Number(cl.trim().replaceAll("_", ""));
-  if (length < 0) throw new ApiError(400, "bad_content_length");
-  if (length > BODY_LIMIT) throw new ApiError(413, "body_too_large");
-  return length ? new Uint8Array(await req.arrayBuffer()) : new Uint8Array();
-}
 
 // Port server/http_app.py:757-783. Empat withDb, tidak pernah dua kunci baris HP
 // tanpa urutan id: auth (commit seen_signatures), last_seen_at, refresh status, cabang rute.

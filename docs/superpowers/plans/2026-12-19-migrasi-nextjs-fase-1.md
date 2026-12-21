@@ -115,27 +115,18 @@ check("HOSTNAME diisi", testdb.server_env(8788, "switch", "")["HOSTNAME"] == "12
 - Consumes: `testdb.cleanup`, `testdb.launch(8788, "contract_dasar", <db>)`, `testdb.wait_ready`.
 - Produces: suite yang dijalankan ulang di Task 4.
 
-- [ ] **Step 1: Tulis suite.** Server dimatikan di blok `finally` (`proc.terminate(); proc.wait(10)`). Pemeriksaan, berurutan:
+- [ ] **Step 1: Tulis suite.** Server dimatikan di blok `finally` (`proc.terminate(); proc.wait(10)`). `req(method, path, body=None, headers=None) -> (status, headers, body_bytes)` memakai `urllib.request`, menangkap `HTTPError` sebagai respons biasa, dan tidak mengikuti redirect (handler `HTTPRedirectHandler` diganti yang mengembalikan `None`). `err(body) -> (code, message)`. Diperbarui 2026-12-21 agar sama dengan suite. 13 pemeriksaan, berurutan:
+  - `healthz 200 ok`: `GET /healthz` 200 dan body `{"ok": true}`.
+  - `healthz JSON`: `Content-Type` diawali `application/json`.
+  - `HEAD healthz tanpa body`: 200 dan body kosong.
+  - `PUT /healthz 405`, `DELETE /api/v2/invoices 405`, `PATCH /v1/listener/heartbeat 405`: status 405, `code` `method_not_allowed`, `message` `Metode HTTP tidak didukung; gunakan GET, HEAD, atau POST.` (3 pemeriksaan).
+  - `PUT /healthz Allow`, `DELETE /api/v2/invoices Allow`, `PATCH /v1/listener/heartbeat Allow`: header `Allow` = `GET, HEAD, POST, OPTIONS` (3 pemeriksaan).
+  - `OPTIONS 204`: `OPTIONS /api/v2/invoices` 204 dengan `Allow` = `GET, HEAD, POST, OPTIONS`.
+  - `garis miring akhir: 401 device_unknown`: `POST /v1/listener/heartbeat/` tanpa header: 401 dan `err` = (`device_unknown`, `device_unknown`); tidak ada redirect.
+  - `POST /healthz 200`: `POST /healthz` dengan body `{}`: 200 dan `{"ok": true}`.
+  - `POST /healthz besar 413`: `POST /healthz` dengan `Content-Length: 70000` tanpa body (lewat `http.client`): 413 dan `err` = (`body_too_large`, `body_too_large`).
 
-```python
-s, h, b = req("GET", "/healthz")
-check("healthz 200 ok", s == 200 and json.loads(b) == {"ok": True})
-check("healthz JSON", h["Content-Type"].startswith("application/json"))
-s, h, b = req("HEAD", "/healthz")
-check("HEAD healthz tanpa body", s == 200 and b == b"")
-for m, p in (("PUT", "/healthz"), ("DELETE", "/api/v2/invoices"), ("PATCH", "/v1/listener/heartbeat")):
-    s, h, b = req(m, p)
-    check(f"{m} {p} 405", s == 405 and json.loads(b)["code"] == "method_not_allowed")
-    check(f"{m} {p} Allow", h["Allow"] == "GET, HEAD, POST, OPTIONS")
-s, h, b = req("OPTIONS", "/api/v2/invoices")
-check("OPTIONS 204", s == 204 and h["Allow"] == "GET, HEAD, POST, OPTIONS")
-s, h, b = req("POST", "/v1/listener/heartbeat/", b"{}")
-check("tanpa redirect garis miring", s not in (301, 302, 307, 308))
-```
-
-`req(method, path, body=None, headers=None) -> (status, headers, body_bytes)` memakai `urllib.request` dan menangkap `HTTPError` sebagai respons biasa; tidak mengikuti redirect (handler `HTTPRedirectHandler` diganti yang mengembalikan `None`).
-
-- [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected keduanya: `Semua 12 pemeriksaan lolos.` Bila ada yang gagal, sesuaikan pemeriksaannya dengan perilaku Python, lalu catat perubahannya di pesan commit.
+- [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected keduanya: `Semua 13 pemeriksaan lolos.` Bila ada yang gagal, sesuaikan pemeriksaannya dengan perilaku Python, lalu catat perubahannya di pesan commit.
 - [ ] **Step 3: Commit.** `git commit -m "test(kontrak): suite dasar healthz dan metode"`.
 
 ### Task 3: Suite kontrak heartbeat HP (kebenaran dari Python)
@@ -147,51 +138,45 @@ check("tanpa redirect garis miring", s not in (301, 302, 307, 308))
 - Consumes: `testdb.launch(8789, "contract_listener", <db>)`, `testdb.wait_ready`, `testdb.execute`, `testdb.query`.
 - Produces: suite yang dijalankan ulang di Task 8; helper `signed(path, body, ts=None, secret=SECRET, device="d_kontrak") -> dict` (header `X-KQ-Device`, `X-KQ-Timestamp`, `X-KQ-Signature` = hex HMAC-SHA256 atas `f"{ts}\nPOST\n{path}\n{body}"`).
 
-- [ ] **Step 1: Tulis suite.** Setelah server siap, isi data langsung lewat `testdb.execute` (`SECRET = b"k" * 32`, `now` dalam ms):
-  - `merchants`: `id='m_kontrak'`, `name='Kontrak'`, `email='kontrak@contoh.test'`, `password_hash='x'`, `api_key='k_kontrak'`, `webhook_url='http://127.0.0.1:9/hook'`, `created_at=now`.
+- [ ] **Step 1: Tulis suite.** Setelah server siap, isi data langsung lewat `testdb.execute` (`SECRET = b"k" * 32`, `now` dalam ms). Diperbarui 2026-12-21 agar sama dengan suite. Data:
+  - `merchants`: `m_kontrak` (`name='Kontrak'`, `email='kontrak@contoh.test'`, `password_hash='x'`, `api_key='k_kontrak'`, `webhook_url='http://127.0.0.1:9/hook'`) dan `m_fan` (`name='Fan'`, `api_key='k_fan'`, `webhook_url='http://127.0.0.1:9/fallback'`), `created_at=now`.
   - `qris_accounts`: `id='qr_kontrak'`, `merchant_id='m_kontrak'`, `label='Toko Uji'`, `provider='dana'`, `static_payload='000201'`, `usable=1`, `created_at=now`.
-  - `devices`: `d_kontrak` (`name='HP Uji'`, `secret=SECRET`, `last_seen_at=NULL`, `online_state=0`, `revoked=0`) dan `d_cabut` (`name='HP Cabut'`, `secret=SECRET`, `revoked=1`), keduanya `merchant_id='m_kontrak'`, `paired_at=now`.
+  - `devices` (`secret=SECRET`, `paired_at=now`, `last_seen_at=NULL`, `online_state=0`): `d_kontrak` (`HP Uji`, `m_kontrak`, `revoked=0`), `d_cabut` (`HP Cabut`, `m_kontrak`, `revoked=1`), `d_fan` (`HP Fan`, `m_fan`, `revoked=0`).
+  - `webhook_endpoints` milik `m_fan`: `ep_semua` (`events='*'`), `ep_bayar` (`payment.paid`), `ep_trim` (`' payment.paid, device.online'`), `url=http://127.0.0.1:9/<id>`, `secret='whsec_x'`.
 
-  Pemeriksaan, berurutan (`HB = "/v1/listener/heartbeat"`):
-
-```python
-body = '{"battery":80}'
-s, h, b = post(HB, body, signed(HB, body))
-j = json.loads(b)
-check("heartbeat sah 200", s == 200)
-check("config heartbeatSeconds", j["config"]["heartbeatSeconds"] == 180)
-check("config qris", j["config"]["qris"] == [{"id": "qr_kontrak", "label": "Toko Uji", "provider": "dana"}])
-check("config accountQris", j["config"]["accountQris"][0]["usable"] is True)
-check("config paket DANA", "id.dana" in j["config"]["packages"])
-check("config sisa", j["config"]["minAppVersion"] == "" and j["config"]["announcement"] is None)
-check("sleeping false", j["sleeping"] is False)
-d = testdb.query("SELECT * FROM devices WHERE id='d_kontrak'")[0]
-check("last_heartbeat = body", d["last_heartbeat"] == body)
-check("online_state 1", d["online_state"] == 1 and d["last_seen_at"])
-ev = testdb.query("SELECT * FROM api_events WHERE merchant_id='m_kontrak'")
-check("satu event device.online", [e["type"] for e in ev] == ["device.online"])
-env = json.loads(ev[0]["data"])
-check("amplop event", env["id"].startswith("evt_") and env["livemode"] is True
-      and env["data"] == {"device": {"id": "d_kontrak", "name": "HP Uji", "online": True}}
-      and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", env["created_at"]))
-wd = testdb.query("SELECT * FROM webhook_deliveries WHERE merchant_id='m_kontrak'")
-check("webhook diantrekan", len(wd) == 1 and wd[0]["event_type"] == "device.online"
-      and wd[0]["url"] == "http://127.0.0.1:9/hook" and json.loads(wd[0]["payload"])["type"] == "device.online")
-```
-
-  Lalu 12 pemeriksaan berikut, masing-masing satu `check`. Setiap request memakai tanda tangan baru (`ts` sekarang) kecuali disebut lain; galat dibaca dari `json.loads(body)["code"]`:
-  - `replay ditolak`: satu header dikirim dua kali: 200 lalu 401 `signature_invalid`.
-  - `rahasia salah`: 401 `signature_invalid`.
-  - `timestamp lampau`: `ts = now_s - 310`: 401 `signature_invalid`.
-  - `timestamp masa depan`: `ts = now_s + 310`: 401 `signature_invalid`.
+  Helper: `signed(path, body, ts=None, secret=SECRET, device="d_kontrak") -> dict` (header `X-KQ-Device`, `X-KQ-Timestamp`, `X-KQ-Signature` = hex HMAC-SHA256 atas `f"{ts}\nPOST\n{path}\n{body}"`), `post(path, body, headers)`, `err(body) -> (code, message)`. `HB = "/v1/listener/heartbeat"`. Setiap request memakai tanda tangan baru (`ts` sekarang) kecuali disebut lain. 31 pemeriksaan, berurutan:
+  - `heartbeat sah 200`: body `{"battery":80}` bertanda tangan sah: 200.
+  - `config heartbeatSeconds`: `config.heartbeatSeconds == 180`.
+  - `config qris`: `config.qris == [{"id": "qr_kontrak", "label": "Toko Uji", "provider": "dana"}]`.
+  - `config accountQris`: `config.accountQris[0].usable is True`.
+  - `config paket DANA`: `"id.dana"` ada di `config.packages`.
+  - `config sisa`: `config.minAppVersion == ""` dan `config.announcement is None`.
+  - `sleeping false`: `sleeping is False`.
+  - `last_heartbeat = body`: `devices.last_heartbeat` `d_kontrak` sama dengan body.
+  - `online_state 1`: `online_state == 1` dan `last_seen_at` terisi.
+  - `satu event device.online`: `api_events` `m_kontrak` hanya `["device.online"]`.
+  - `amplop event`: `id` berawalan `evt_`, `livemode is True`, `data == {"device": {"id": "d_kontrak", "name": "HP Uji", "online": True}}`, `created_at` cocok `\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ`.
+  - `webhook diantrekan`: satu `webhook_deliveries` `m_kontrak`: `event_type` `device.online`, `url` `http://127.0.0.1:9/hook`, `payload.type` `device.online`.
+  - `rahasia salah`: 401, `err` = (`signature_invalid`, `signature_invalid`).
+  - `timestamp lampau`: `ts = now_s - 310`: 401, `err` = (`signature_invalid`, `timestamp di luar jendela 300 detik`).
+  - `timestamp masa depan`: `ts = now_s + 310`: 401, galat yang sama.
   - `timestamp dalam jendela`: `ts = now_s - 290`: 200.
-  - `timestamp bukan angka`: `ts = "abc"`: 401 `signature_invalid`.
-  - `perangkat tak dikenal`: `device="d_tidak_ada"`: 401 `device_unknown`.
-  - `perangkat dicabut`: `device="d_cabut"`: 403 `device_revoked`.
-  - `body non-ASCII diterima`: body `'{\n  "t": "Gorengan Léon"\n}'` dikirim sebagai UTF-8 dengan tanda tangan atas teks itu: 200.
-  - `replay bersamaan`: dua thread mengirim header dan body identik (tanda tangan baru) bersamaan: status terurut `[200, 401]`.
-  - `heartbeat kedua tanpa event baru`: event `device.online` tetap satu.
-  - `path tak dikenal`: `POST /v1/listener/tidak-ada` bertanda tangan sah: 404 `not_found`.
+  - `timestamp bukan angka`: `ts = "abc"`: 401, `err` = (`signature_invalid`, `signature_invalid`).
+  - `perangkat tak dikenal`: `device="d_tidak_ada"`: 401, `err` = (`device_unknown`, `device_unknown`).
+  - `perangkat dicabut`: `device="d_cabut"`: 403, `err` = (`device_revoked`, `device_revoked`).
+  - `body non-ASCII diterima`: body `'{\n  "t": "Gorengan Léon"\n}'` (UTF-8, tanda tangan atas teks itu): 200.
+  - `heartbeat kedua tanpa event baru`: event `m_kontrak` tetap `["device.online"]`.
+  - `heartbeat merchant kedua`: `d_fan` mengirim heartbeat: 200.
+  - `merchant kedua: satu device.online`: `api_events` `m_fan` hanya `["device.online"]`.
+  - `fan-out: endpoint * dan yang ber-trim, tanpa fallback`: `webhook_deliveries` `m_fan` punya `endpoint_id` `["ep_semua", "ep_trim"]` saja (bukan `ep_bayar`, bukan fallback `NULL`), semua `event_type` `device.online`.
+  - `path tak dikenal`: `POST /v1/listener/tidak-ada` bertanda tangan sah: 404, `err` = (`not_found`, `not_found`).
+  - `404 tetap memperbarui last_seen_at`: `last_seen_at` `d_kontrak` lebih besar dari sebelum request 404.
+  - `heartbeat memicu penyegaran saudara`: `d_basi` (`m_kontrak`, `online_state=1`, `last_seen_at = now - 500000`) disisipkan, lalu heartbeat `d_kontrak`: 200.
+  - `saudara basi jadi offline`: `d_basi.online_state == 0`.
+  - `tepat satu device.offline untuk saudara`: satu event `device.offline` untuk `d_basi`.
+  - `replay ditolak`: header identik dikirim dua kali: 200 lalu 401, `err` = (`signature_invalid`, `replay terdeteksi`).
+  - Server Python di SQLite: replay meninggalkan transaksi terbuka sehingga request berikutnya 500 `database is locked`; karena itu server dihidupkan ulang setelah `replay ditolak`, dan dua pemeriksaan replay dijalankan paling akhir.
+  - `replay bersamaan`: dua thread (barrier) mengirim header dan body identik: status terurut `[200, 401]`.
 
 - [ ] **Step 2: Jalankan di Python, SQLite dan Postgres.** Expected: `Semua 31 pemeriksaan lolos.` Aturan Global Constraints berlaku bila ada yang gagal.
 - [ ] **Step 3: Commit.** `git commit -m "test(kontrak): suite heartbeat HP dan HMAC perangkat"`.
@@ -219,7 +204,7 @@ check("webhook diantrekan", len(wd) == 1 and wd[0]["event_type"] == "device.onli
   - Impor antarberkas memakai path relatif (tanpa alias `@/`), jadi Vitest tidak perlu konfigurasi alias.
   - Belum ada halaman, jadi belum ada `layout.tsx`; tambahkan layout minimal hanya bila `next build` memintanya.
   - Bila `server.js` standalone muncul di subfolder lain dari `.next/standalone/`, set `outputFileTracingRoot` ke folder `web`.
-- [ ] **Step 4: Jalankan tes unit dan suite kontrak dasar terhadap Next.js.** Run: `npm --prefix web test`, lalu build dan suite dasar dengan `QT_SERVER_CMD` (lihat bagian Cara menjalankan). Expected: unit lolos; `Semua 12 pemeriksaan lolos.`
+- [ ] **Step 4: Jalankan tes unit dan suite kontrak dasar terhadap Next.js.** Run: `npm --prefix web test`, lalu build dan suite dasar dengan `QT_SERVER_CMD` (lihat bagian Cara menjalankan). Expected: unit lolos; `Semua 13 pemeriksaan lolos.`
 - [ ] **Step 5: Commit.** `git commit -m "feat(web): kerangka Next.js, healthz, dan 405 seragam"`.
 
 ### Task 5: Modul database
@@ -319,7 +304,7 @@ expect([e.status, e.code, e.message]).toEqual([401, "device_unknown", "device_un
 
 - [ ] **Step 1: Implementasikan dispatcher** sesuai urutan `server/http_app.py:757-783`: baca body mentah; `path = new URL(req.url).pathname`; empat `withDb` terpisah (titik commit seperti Python): (1) `authDevice`; (2) `UPDATE devices SET last_seen_at`; (3) `refreshDeviceStates` (SELECT diurut `id`); (4) cabang rute. Cabang rute: bila `path === "/v1/listener/heartbeat" && method === "POST"`: `UPDATE devices SET last_heartbeat = <body, 2000 karakter pertama>` dan `json(200, {config, sleeping: false})`; selain itu `ApiError(404, "not_found")`. Rute `pair`, `events`, `check`, dan `invoices` menyusul di fase 2. Galat dijawab `apiErrorResponse`.
 - [ ] **Step 2: Jalankan suite kontrak listener terhadap Next.js.** Build ulang, lalu `QT_SERVER_CMD` seperti di bagian Cara menjalankan, dengan `python test_contract_listener.py`. Expected: `Semua 31 pemeriksaan lolos.`
-- [ ] **Step 3: Jalankan ulang suite dasar terhadap Next.js.** Expected: `Semua 12 pemeriksaan lolos.`
+- [ ] **Step 3: Jalankan ulang suite dasar terhadap Next.js.** Expected: `Semua 13 pemeriksaan lolos.`
 - [ ] **Step 4: Commit.** `git commit -m "feat(web): heartbeat HP setara server Python"`.
 
 ### Task 9: Panduan menjalankan dan verifikasi akhir

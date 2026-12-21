@@ -4,6 +4,7 @@ Jalankan: python test_contract_dasar.py
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import sys
@@ -30,6 +31,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 PORT = 8788
 BASE = f"http://127.0.0.1:{PORT}"
+
+
+def err(b):
+    j = json.loads(b)
+    return j["code"], j["message"]
 
 
 def req(method, path, body=None, headers=None):
@@ -63,9 +69,13 @@ try:
     check("OPTIONS 204", s == 204 and h["Allow"] == "GET, HEAD, POST, OPTIONS")
     s, h, b = req("POST", "/v1/listener/heartbeat/", b"{}")
     check("garis miring akhir: 401 device_unknown",
-          s == 401 and json.loads(b)["code"] == "device_unknown", str((s, b)))
+          s == 401 and err(b) == ("device_unknown", "device_unknown"), str((s, b)))
     s, h, b = req("POST", "/healthz", b"{}")
     check("POST /healthz 200", s == 200 and json.loads(b) == {"ok": True}, str((s, b)))
+    c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+    c.putrequest("POST", "/healthz"); c.putheader("Content-Length", "70000"); c.endheaders()
+    r = c.getresponse(); b = r.read(); c.close()
+    check("POST /healthz besar 413", r.status == 413 and err(b) == ("body_too_large", "body_too_large"), str((r.status, b)))
 
     print(f"Semua {len(PASS)} pemeriksaan lolos.")
 finally:
