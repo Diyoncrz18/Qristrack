@@ -5,6 +5,7 @@ import os
 import sys
 
 import amount_parser as ap
+import qris
 
 JALUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "lib", "vektor-python.json")
 
@@ -80,6 +81,47 @@ EKSTRAK = [
 ]
 
 
+def _dinamis_statis():
+    bawaan = qris.build_static_sample()
+    ulang = qris.make_dynamic(bawaan, 12345)
+    non_ascii = qris.build_tlv(
+        [(t, "TOKO \u00e9" if t == "59" else v) for t, v in qris.parse_tlv(bawaan) if t != "63"]
+    )
+    return [
+        (bawaan, 12345),
+        (qris.build_static_sample("QRIS TEST"), 40001),
+        (qris.build_static_sample("WARUNG X", "BANDUNG"), 1),
+        (ulang, 777),
+        (qris.build_tlv(qris.parse_tlv(bawaan)[:-1] + [("55", "01")]), 100),
+        (bawaan, 0),
+        (bawaan, -5),
+        (qris.build_tlv([("00", "02"), ("01", "11")]), 1),
+        ("000201" + "5402+1", 1),
+        ("0002\u06601", 1),
+        ("000201" + "54+19", 1),
+        ("000201" + "54\u066019", 1),
+        ("000201" + "54-10", 1),
+        (non_ascii, 5),
+        ("", 1),
+        ("00", 1),
+    ]
+
+
+def dinamis():
+    out = []
+    for statis, nominal in _dinamis_statis():
+        try:
+            hasil = qris.make_dynamic(statis, nominal)
+        except ValueError:
+            hasil = None
+        out.append({"statis": statis, "nominal": nominal, "hasil": hasil})
+    return out
+
+
+def sampel():
+    return {"bawaan": qris.build_static_sample(), "uji": qris.build_static_sample("QRIS TEST")}
+
+
 def teks_int():
     out = []
     for s in TEKS_INT:
@@ -109,7 +151,8 @@ def ekstrak():
 
 
 def bangun():
-    return {"teks_int": teks_int(), "nilai_json": nilai_json(), "pola_bawaan": pola_bawaan(), "ekstrak": ekstrak()}
+    return {"teks_int": teks_int(), "nilai_json": nilai_json(), "pola_bawaan": pola_bawaan(), "ekstrak": ekstrak(),
+            "dinamis": dinamis(), "sampel": sampel()}
 
 
 def serialkan(d):
