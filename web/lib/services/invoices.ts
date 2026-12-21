@@ -193,3 +193,40 @@ export async function markInvoicePaid(merchantId: string, invoiceId: string): Pr
   });
   return true;
 }
+
+// Port server/services.py:169-179.
+export async function cancelInvoice(merchantId: string, invoiceId: string): Promise<boolean> {
+  const done = await withDb(async (tx) =>
+    (await tx`UPDATE invoices SET status='cancelled' WHERE id=${invoiceId} AND merchant_id=${merchantId}
+      AND status='pending' RETURNING id`).length > 0);
+  if (!done) return false;
+  await withDb(async (tx) => {
+    const [row] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${invoiceId}`;
+    const inv = await invoiceJson(tx, row);
+    await recordEvent(tx, merchantId, "payment.cancelled", inv.livemode, { invoice: inv }, invoiceId);
+  });
+  return true;
+}
+
+// Port server/services.py:203-224.
+export async function simulateInvoice(
+  merchantId: string,
+  invoiceId: string,
+): Promise<"ok" | "not_found" | "not_test" | "not_pending"> {
+  const [row] = await withDb(
+    (tx) => tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${invoiceId} AND merchant_id=${merchantId}`,
+  );
+  if (!row) return "not_found";
+  if (row.livemode === undefined || row.livemode) return "not_test";
+  if (row.status !== "pending") return "not_pending";
+  const done = await withDb(async (tx) =>
+    (await tx`UPDATE invoices SET status='paid', paid_event_id='simulation', paid_at=${nowMs()}
+      WHERE id=${invoiceId} AND status='pending' RETURNING id`).length > 0);
+  if (!done) return "not_pending";
+  await withDb(async (tx) => {
+    const [fresh] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${invoiceId}`;
+    const inv = await invoiceJson(tx, fresh);
+    await recordEvent(tx, merchantId, "payment.paid", false, { invoice: inv, paid_via: "simulation" }, invoiceId);
+  });
+  return "ok";
+}

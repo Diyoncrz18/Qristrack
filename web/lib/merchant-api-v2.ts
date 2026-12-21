@@ -3,12 +3,14 @@ import { authV2, type KeyInfo, type MerchantRow } from "./api-keys";
 import { jsonBody, readBody } from "./body";
 import { nowMs, withDb } from "./db";
 import { ApiError, apiErrorResponse } from "./errors";
-import { json } from "./http";
+import { json, qsFirst } from "./http";
 import openapi from "./openapi.json";
-import { cpLen, cpSlice, type PyJson } from "./py";
+import { cpLen, cpSlice, pyB64UrlDecode, pyB64UrlEncode, pyDumps, pyInt, type PyJson } from "./py";
 import { hitRate } from "./rate-limit";
 import { DEVICE_ONLINE_WINDOW_S, refreshDeviceStates } from "./services/devices";
-import { createInvoice, expireInvoices, invoiceResource, MAX_AMOUNT } from "./services/invoices";
+import {
+  cancelInvoice, createInvoice, expireInvoices, invoiceResource, MAX_AMOUNT, simulateInvoice, type InvoiceRow,
+} from "./services/invoices";
 import { isoSeconds } from "./services/time";
 
 export const RATE_LIMIT = 120;
@@ -73,7 +75,7 @@ function need(ctx: Ctx, scope: string): Response | null {
   return problem(ctx.req, 403, "forbidden_scope", "Scope tidak cukup", `Endpoint ini memerlukan scope ${scope}.`);
 }
 
-// Port server/http_app.py:972-977 (_base_url); X-Forwarded-Proto dibandingkan persis.
+// Port server/http_app.py:972-977 (_base_url); dari X-Forwarded-Proto hanya "https" yang dibandingkan persis.
 // shortcut: Next.js mengisi X-Forwarded-Proto "http" bila klien tidak mengirimnya, jadi "http" diperlakukan
 // sama dengan tidak ada (tebakan dari Host seperti Python); proxy yang sengaja mengirim "http" untuk host
 // publik mendapat https, tingkatkan bila ada deployment HTTP polos di belakang proxy.
@@ -163,12 +165,130 @@ async function postInvoice(ctx: Ctx): Promise<Response> {
   }
 }
 
+const invalid = (req: Request, field: string, message: string): Response =>
+  problem(req, 422, "validation_failed", "Validasi gagal", "", [{ field, message }]);
+
+// Kursor "created_at|id"; null untuk semua bentuk yang ditolak Python (server/http_app.py:1219-1232).
+function decodeCursor(cursor: string): { ts: number; id: string } | null {
+  const bytes = pyB64UrlDecode(cursor);
+  if (!bytes) return null;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  const bar = text.indexOf("|");
+  if (bar < 0) return null;
+  const ts = pyInt(text.slice(0, bar));
+  if (ts === null || ts < 0n || ts > BigInt(nowMs() + 7 * 24 * 3600 * 1000)) return null;
+  return { ts: Number(ts), id: text.slice(bar + 1) };
+}
+
+// Port server/http_app.py:1187-1248 (GET /api/v2/invoices).
+async function listInvoices(ctx: Ctx): Promise<Response> {
+  const { req, url, merchant, key, livemode, rl } = ctx;
+  const denied = need(ctx, "invoices:read");
+  if (denied) return denied;
+  const n = pyInt(qsFirst(url, "limit") ?? "20");
+  if (n === null) return invalid(req, "limit", "Harus bilangan bulat.");
+  const limit = Number(n < 1n ? 1n : n > 100n ? 100n : n);
+  const status = qsFirst(url, "status");
+  if (status && !["pending", "paid", "expired", "cancelled"].includes(status)) {
+    return invalid(req, "status", "Status tidak dikenal.");
+  }
+  const cursor = qsFirst(url, "cursor");
+  const after = cursor ? decodeCursor(cursor) : null;
+  if (cursor && !after) return invalid(req, "cursor", "Kursor tidak valid.");
+  const ref = qsFirst(url, "reference_id");
+  const body = await withDb(async (tx) => {
+    const rows = await tx<InvoiceRow[]>`SELECT * FROM invoices
+      WHERE merchant_id=${merchant.id} AND livemode=${livemode ? 1 : 0}
+      ${status ? tx`AND status=${status}` : tx``}
+      ${ref ? tx`AND reference_id=${ref}` : tx``}
+      ${key.qrisIds ? tx`AND qris_id = ANY(${key.qrisIds})` : tx``}
+      ${after ? tx`AND (created_at<${after.ts} OR (created_at=${after.ts} AND id<${after.id}))` : tx``}
+      ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`;
+    const page = rows.slice(0, limit);
+    const data = [];
+    for (const row of page) data.push(await invoiceResource(tx, row, baseUrl(req.headers)));
+    const hasMore = rows.length > limit;
+    const last = page[page.length - 1];
+    const next = hasMore ? pyB64UrlEncode(Buffer.from(`${last.created_at}|${last.id}`)) : null;
+    return { data, pagination: { next_cursor: next, has_more: hasMore } };
+  });
+  return json(200, body, rl);
+}
+
+// Tagihan milik merchant pada mode key; key terbatas tidak melihat tagihan ber-QRIS di luar daftarnya.
+async function findInvoice({ merchant, key, livemode }: Ctx, id: string): Promise<InvoiceRow | null> {
+  const [row] = await withDb(
+    (tx) => tx<InvoiceRow[]>`SELECT * FROM invoices
+      WHERE id=${id} AND merchant_id=${merchant.id} AND livemode=${livemode ? 1 : 0}`,
+  );
+  if (!row || (key.qrisIds && row.qris_id && !key.qrisIds.includes(row.qris_id))) return null;
+  return row;
+}
+
+const invoiceNotFound = (req: Request): Response => problem(req, 404, "invoice_not_found", "Invoice tidak ditemukan");
+
+const resourceById = (req: Request, id: string) =>
+  withDb(async (tx) => {
+    const [row] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${id}`;
+    return invoiceResource(tx, row, baseUrl(req.headers));
+  });
+
+// Port server/http_app.py:1392-1408 (detail dengan ETag).
+async function getInvoice(ctx: Ctx, id: string): Promise<Response> {
+  const { req, rl } = ctx;
+  const denied = need(ctx, "invoices:read");
+  if (denied) return denied;
+  const row = await findInvoice(ctx, id);
+  if (!row) return invoiceNotFound(req);
+  const resource = await withDb((tx) => invoiceResource(tx, row, baseUrl(req.headers)));
+  const etag = `"${createHash("sha256").update(pyDumps(resource, true)).digest("hex").slice(0, 32)}"`;
+  if (req.headers.get("If-None-Match") === etag) {
+    return new Response(null, { status: 304, headers: { ...rl, ETag: etag, "Content-Type": "application/json" } });
+  }
+  return json(200, resource, { ...rl, ETag: etag });
+}
+
+// Port server/http_app.py:1410-1424.
+async function postCancel(ctx: Ctx, id: string): Promise<Response> {
+  const { req, merchant, rl } = ctx;
+  const denied = need(ctx, "invoices:write");
+  if (denied) return denied;
+  if (!(await findInvoice(ctx, id))) return invoiceNotFound(req);
+  if (!(await cancelInvoice(merchant.id, id))) {
+    return problem(req, 409, "invoice_not_pending", "Invoice tidak bisa dibatalkan", "Hanya invoice pending yang bisa dibatalkan.");
+  }
+  return json(200, await resourceById(req, id), rl);
+}
+
+// Port server/http_app.py:1426-1446.
+async function postSimulate(ctx: Ctx, id: string): Promise<Response> {
+  const { req, merchant, livemode, rl } = ctx;
+  const denied = need(ctx, "invoices:write");
+  if (denied) return denied;
+  if (livemode) {
+    return problem(req, 403, "test_mode_only", "Khusus mode uji", "Simulasi hanya untuk API key mode uji.");
+  }
+  const result = await simulateInvoice(merchant.id, id);
+  if (result === "not_found") return invoiceNotFound(req);
+  if (result === "not_test") return problem(req, 403, "test_mode_only", "Khusus mode uji");
+  if (result === "not_pending") {
+    return problem(req, 409, "invoice_not_pending", "Invoice tidak bisa disimulasikan", "Hanya invoice pending yang bisa disimulasikan.");
+  }
+  return json(200, await resourceById(req, id), rl);
+}
+
 // Tabel rute, port server/http_app.py:1080 dst.
 async function route(ctx: Ctx): Promise<Response> {
   const { req, url, method, merchant, key, livemode, rl } = ctx;
   const path = url.pathname;
 
   if (path === "/api/v2/invoices" && method === "POST") return postInvoice(ctx);
+  if (path === "/api/v2/invoices" && method === "GET") return listInvoices(ctx);
 
   if (path === "/api/v2/qris" && method === "GET") {
     const denied = need(ctx, "invoices:read");
@@ -201,6 +321,15 @@ async function route(ctx: Ctx): Promise<Response> {
       last_seen_at: isoSeconds(r.last_seen_at),
     }));
     return json(200, { data }, rl);
+  }
+
+  const parts = path.split("/");
+  if (parts[3] === "invoices") {
+    if (parts.length === 5 && method === "GET") return getInvoice(ctx, parts[4]);
+    if (parts.length === 6 && method === "POST") {
+      if (parts[5] === "cancel") return postCancel(ctx, parts[4]);
+      if (parts[5] === "simulate") return postSimulate(ctx, parts[4]);
+    }
   }
 
   return problem(req, 404, "not_found", "Endpoint tidak ditemukan");
