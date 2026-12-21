@@ -157,7 +157,7 @@ git commit -m "feat(android): logika deteksi pembekuan proses dan tes latar"
 ```
 
 - [ ] **Step 2:** Jalankan `./gradlew testDebugUnitTest --tests '*StatusLogicTest*' --console=plain`. Diharapkan: gagal kompilasi.
-- [ ] **Step 3:** Di `heroFor`, tambahkan cabang setelah `keepAliveFailed` dan sebelum `clockWrong`, teks persis: judul `"Perlu tindakan"`, isi `"HP sempat membekukan QRISTrack selama $frozenMin menit, jadi pembayaran terlambat terbaca. Buka Pengaturan, Izin HP, lalu ikuti langkah penghematan daya."`, `Tone.BAD`.
+- [ ] **Step 3:** Di `heroFor`, tambahkan cabang setelah cabang `now - lastOkAt > STALE_MS` dan sebelum `else` (pembekuan lampau tidak boleh menutupi penghalang yang sedang aktif), teks persis: judul `"Perlu tindakan"`, isi `"HP sempat membekukan QRISTrack selama $frozenMin menit, jadi pembayaran terlambat terbaca. Buka Pengaturan, Izin HP, lalu ikuti panduan \"Supaya tetap jalan di latar\"."`, `Tone.BAD`.
 - [ ] **Step 4:** Di `StatusScreen`, hitung `frozenMin = recentFrozenMinutes(prefs.lastFrozenAt, prefs.lastFrozenGapMs, now, prefs.bgTestPassedAt)` saat awal dan di loop 10 detik yang sudah ada.
 - [ ] **Step 5:** Di `QrisListenerService`: tambah `aliveJob` yang dimulai di `onListenerConnected`, berulang tiap `ALIVE_TICK_MS`: hitung `frozenGapMs` dari Prefs dan `SystemClock.uptimeMillis()`/`elapsedRealtime()`, bila lebih dari 0 simpan `lastFrozenAt = System.currentTimeMillis()` dan `lastFrozenGapMs`, lalu simpan tick sekarang. Di `onListenerDisconnected`: batalkan `aliveJob` dan set `aliveTickUptime = 0` (Review Focus 3).
 - [ ] **Step 6:** Tambahkan `"frozenGapSec"` (= `lastFrozenGapMs / 1000`) dan `"lastFrozenAt"` ke payload heartbeat di `QrisListenerService.sendHeartbeat` dan `PeriodicWorker.heartbeatPayload`, supaya pembekuan terlihat di log tanpa mengubah server.
@@ -197,9 +197,9 @@ class HealthChecksTest {
 - [ ] **Step 3:** Tambahkan `isTranssionBrand` (cek kata `infinix`, `tecno`, `itel`, `transsion`, huruf kecil) dan pakai di `vendorAutostartCandidates`. Tambahkan `openAppDetails` (pindahkan cadangan `ACTION_APPLICATION_DETAILS_SETTINGS` yang sudah ada ke fungsi ini dan panggil dari `openVendorAutostartSettings`).
 - [ ] **Step 4:** Tulis `BackgroundGuideCard` sebagai `SectionCard` di bawah checklist pada `PermissionsScreen`. Judul `"Supaya tetap jalan di latar"`. Untuk HP Transsion tampilkan pengantar dan lima langkah dengan teks persis Task 2 Step 1 sampai 5, didahului `"HP Infinix, Tecno, dan itel membekukan aplikasi di latar untuk menghemat baterai, sehingga pembayaran baru terbaca saat QRISTrack dibuka. Atur sekali langkah berikut (nama menu bisa sedikit berbeda):"`, dengan tombol `"Buka info aplikasi"` (`openAppDetails`) di langkah 2 dan `"Buka Phone Master"` (`openVendorAutostartSettings`) di langkah 3. HP lain cukup satu kalimat: `"Pastikan QRISTrack tidak dibatasi baterai dan diizinkan mulai otomatis."`
 - [ ] **Step 5:** Di kartu yang sama, tes latar berdasarkan `bgTestResult`, dievaluasi 3 detik setelah layar terbuka lalu tiap 10 detik:
-  - Idle: teks `"Tes ini memastikan HP tidak membekukan QRISTrack. Setelah mulai, keluar dari aplikasi, kunci layar, tunggu 5 menit, lalu buka QRISTrack lagi."` dan tombol `"Mulai tes 5 menit"` (set `bgTestStartedAt = now`).
-  - Running: `"Tes berjalan. Kembali setelah $m menit lagi."` (`m` = sisa waktu dibulatkan ke atas) dan tombol `"Batalkan tes"` (set `bgTestStartedAt = 0`).
-  - Passed: `"Lolos: QRISTrack tetap berjalan selama 5 menit di latar."` warna OK; set `bgTestPassedAt = now` sekali; tombol `"Ulangi tes"`.
+  - Idle: teks `"Tes ini memastikan HP tidak membekukan QRISTrack. Setelah mulai, buka aplikasi lain dan pakai HP seperti biasa dengan layar menyala selama 5 menit, lalu buka QRISTrack lagi."` dan tombol `"Mulai tes 5 menit"` (set `bgTestStartedAt = now` dan `bgTestStartUptime = uptimeMillis()`).
+  - Running: `"Tes berjalan. Kembali setelah $m menit lagi."` (`m` = sisa waktu dibulatkan ke atas) dan tombol `"Batalkan tes"` (set `bgTestStartedAt = 0` dan `bgTestStartUptime = 0`).
+  - Passed, tiga tampilan berurutan, semuanya dengan tombol `"Ulangi tes"`: (a) detak belum segar: `"Memeriksa hasil tes... Bila tidak berubah dalam 1 menit, pastikan akses notifikasi aktif, lalu ulangi tes."`; (b) segar tetapi `!awakeEnough(bgTestStartUptime, uptimeMillis())` (CPU tertidur, uptime berhenti): `"Belum pasti: HP tertidur selama tes, jadi pembekuan tidak terukur. Ulangi dengan layar tetap menyala."`, `bgTestPassedAt` tidak ditulis; (c) segar dan cukup terjaga: `"Lolos: QRISTrack tetap berjalan selama 5 menit di latar."` warna OK; set `bgTestPassedAt = now` sekali.
   - Failed: `"Gagal: HP membekukan QRISTrack selama $gap menit. Periksa lagi langkah di atas, lalu ulangi tes."` warna BAD; tombol `"Ulangi tes"`.
   - Hasil dibacakan TalkBack (`liveRegion = LiveRegionMode.Polite`), seperti kartu hasil lain.
 - [ ] **Step 6:** Jalankan perintah verifikasi Global Constraints. Diharapkan lulus.
@@ -252,7 +252,11 @@ git commit -m "docs: panduan HP Infinix agar QRISTrack jalan di latar, versi 0.3
 ### Task 8: Uji di HP dan selesaikan PR (pemilik dan pengendali)
 
 - [ ] **Step 1:** Pengendali menyalin APK debug ke `C:\MY FOLDER\QRIS-TRACKING\apk\QRISTrack-0.3.2-debug.apk` setelah memastikan versi 0.3.2 dan sidik jari kunci sama dengan build sebelumnya.
-- [ ] **Step 2:** Pemilik memasangnya sebagai pembaruan, membuka aplikasi sekali, lalu menjalankan tes latar 5 menit. Lulus = "Lolos".
+- [ ] **Step 2:** Pemilik memasangnya sebagai pembaruan, membuka aplikasi sekali, lalu menjalankan tes latar 5 menit dengan layar tetap menyala (buka aplikasi lain, pakai HP seperti biasa). Lulus = "Lolos"; "Belum pasti" berarti HP tertidur, ulangi dengan layar menyala.
 - [ ] **Step 3:** Tiga pembayaran kecil tanpa membuka QRISTrack: (a) aplikasi di latar, layar menyala; (b) layar terkunci 5 menit; (c) layar terkunci 30 menit. Lulus bila tiap tagihan Lunas dalam 10 detik dan log ngrok menunjukkan `queuedAt - postedAt` di bawah 5 detik.
-- [ ] **Step 4:** Log ngrok selama 30 menit: heartbeat tanpa jeda lebih dari 4 menit dan `frozenGapSec` 0.
-- [ ] **Step 5:** Perbarui deskripsi PR #30 (hasil uji, keputusan Task 6), push dengan persetujuan pemilik, lalu tunggu keputusan merge dari pemilik.
+- [ ] **Step 4:** Log ngrok selama 30 menit: heartbeat tanpa jeda lebih dari 4 menit dan `lastFrozenAt` tidak berubah selama 30 menit.
+- [ ] **Step 5 (kontrol negatif):** sebelum mengubah pengaturan Task 2 (atau dengan penghematan daya dinyalakan lagi sebentar), jalankan tes latar sekali. Hasilnya harus "Gagal" atau "Belum pasti"; bila "Lolos", tes tidak membuktikan apa pun dan perlu ditinjau.
+- [ ] **Step 6 (cakupan deteksi):** untuk tiap pembayaran di Step 3, catat apakah tab Status memperingatkan pembekuan. Pembayaran terlambat tanpa peringatan berarti detektor buta pada kondisi itu; catat di PR sebagai bahan Task 6.
+- [ ] **Step 7:** akses notifikasi dimatikan lalu dinyalakan lagi: tab Status tidak boleh menampilkan peringatan pembekuan karenanya.
+- [ ] **Step 8:** restart HP tanpa membuka QRISTrack: cek notifikasi "QRISTrack aktif", lalu bayar sekali. Catat hasilnya.
+- [ ] **Step 9:** Perbarui deskripsi PR #30 (hasil uji, keputusan Task 6), push dengan persetujuan pemilik, lalu tunggu keputusan merge dari pemilik.

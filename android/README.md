@@ -32,7 +32,7 @@ minSdk 26, targetSdk 35.
 ## HP Infinix, Tecno, dan itel
 
 HP Transsion (XOS) sering membekukan aplikasi di latar, jadi
-pembayaran terbaca terlambat. Lakukan lima langkah ini:
+pembayaran terbaca terlambat. Lakukan lima langkah ini (nama menu bisa sedikit berbeda):
 
 1. Pengaturan > Battery Lab > Battery Saving Settings: matikan "Power Saving Management For Apps", atau keluarkan QRISTrack dari daftarnya.
 2. Info aplikasi QRISTrack > Baterai: pilih "Tidak dibatasi" (Unrestricted) dan izinkan aktivitas latar belakang.
@@ -47,14 +47,15 @@ langkah yang sama, dengan tombol **Buka info aplikasi** dan
 ### Tes latar 5 menit
 
 1. Di kartu itu, ketuk **Mulai tes 5 menit**.
-2. Keluar dari aplikasi dan kunci layar.
-3. Tunggu 5 menit, lalu buka QRISTrack lagi.
+2. Buka aplikasi lain dan pakai HP seperti biasa dengan layar menyala selama 5 menit.
+3. Buka QRISTrack lagi.
 
 Hasilnya:
 
 - "Lolos: QRISTrack tetap berjalan selama 5 menit di latar."
 - "Gagal: HP membekukan QRISTrack selama N menit." Ulangi langkah di atas.
-- "Memeriksa hasil tes..." berarti hasil belum siap. Tunggu sebentar.
+- "Belum pasti: HP tertidur selama tes, jadi pembekuan tidak terukur." Ulangi dengan layar tetap menyala.
+- "Memeriksa hasil tes... Bila tidak berubah dalam 1 menit, pastikan akses notifikasi aktif, lalu ulangi tes." Ketuk **Ulangi tes** setelah memastikan akses notifikasi aktif.
 
 ### Peringatan di tab Status
 
