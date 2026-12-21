@@ -18,6 +18,13 @@
   <a href="https://github.com/Diyoncrz18/Qristrack/actions/workflows/security.yml"><img src="https://github.com/Diyoncrz18/Qristrack/actions/workflows/security.yml/badge.svg?branch=main" alt="Keamanan"></a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/sampul-dark.jpg">
+    <img src="docs/tangkapan-layar/sampul-light.jpg" width="100%" alt="Dasbor QRISTrack di desktop menampilkan daftar tagihan berstatus Menunggu dan Lunas, berdampingan dengan halaman bayar di HP pelanggan yang menampilkan Pembayaran diterima">
+  </picture>
+</p>
+
 ## Cara kerja
 
 1. Aplikasi Android QRISTrack di HP merchant membaca notifikasi pembayaran
@@ -30,6 +37,87 @@
 
 Dana tidak pernah melewati QRISTrack: server hanya membaca teks notifikasi.
 
+## Alur pembayaran
+
+Satu tagihan diikuti dari dibuat sampai lunas. Kolom kiri adalah dasbor merchant
+di desktop, kolom kanan adalah yang dilihat pelanggan di HP.
+
+<table>
+  <tr>
+    <td width="72%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/desktop-tagihan-detail-dark.jpg">
+        <img src="docs/tangkapan-layar/desktop-tagihan-detail-light.jpg" width="100%" alt="Halaman Detail Tagihan di desktop: total bayar Rp48.499, status Menunggu, dan QR dinamis">
+      </picture>
+    </td>
+    <td width="28%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/hp-bayar-menunggu-dark.jpg">
+        <img src="docs/tangkapan-layar/hp-bayar-menunggu-light.jpg" width="100%" alt="Halaman bayar di HP pelanggan: Rp48.499, status Menunggu, hitung mundur, dan QR">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>1. Kasir membuat tagihan.</b> Nominal Rp48.000 diberi kode unik 499, jadi total bayarnya Rp48.499. QR dinamis langsung siap dipindai, atau tautan halaman bayar dikirim ke pelanggan.</td>
+    <td valign="top"><b>2. Pelanggan membayar.</b> Halaman bayar menampilkan total, QR, dan sisa masa berlaku.</td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/desktop-notifikasi-dark.jpg">
+        <img src="docs/tangkapan-layar/desktop-notifikasi-light.jpg" width="100%" alt="Riwayat Notifikasi Pembayaran: notifikasi DANA Rp48.499 diterima, hasil Lunas">
+      </picture>
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/hp-bayar-lunas-dark.jpg">
+        <img src="docs/tangkapan-layar/hp-bayar-lunas-light.jpg" width="100%" alt="Halaman bayar di HP pelanggan berubah menjadi Lunas: Pembayaran diterima, terima kasih">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>3. Notifikasi dicocokkan.</b> HP merchant meneruskan notifikasi "Rp48.499 diterima" dari aplikasi DANA. Server menemukan tagihan yang menunggu dengan nominal persis itu dan menandainya lunas.</td>
+    <td valign="top"><b>4. Lunas otomatis.</b> Halaman bayar berubah sendiri tanpa dimuat ulang. Bila URL webhook diisi, sistem merchant ikut diberi tahu.</td>
+  </tr>
+</table>
+
+## Tampilan dasbor
+
+Dasbor yang sama dipakai di desktop dan HP. Di layar kecil menu pindah ke tab
+bawah, dan daftar tagihan berubah menjadi kartu yang mudah dibaca sambil
+melayani pelanggan.
+
+<table>
+  <tr>
+    <td width="64%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/desktop-dasbor-dark.jpg">
+        <img src="docs/tangkapan-layar/desktop-dasbor-light.jpg" width="100%" alt="Dasbor desktop: pendapatan 7 hari, grafik pendapatan 14 hari, dan ringkasan notifikasi 30 hari">
+      </picture>
+    </td>
+    <td width="18%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/hp-dasbor-dark.jpg">
+        <img src="docs/tangkapan-layar/hp-dasbor-light.jpg" width="100%" alt="Dasbor di HP dengan tab bawah Dasbor, Tagihan, QRIS, Perangkat, Menu">
+      </picture>
+    </td>
+    <td width="18%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/tangkapan-layar/hp-tagihan-dark.jpg">
+        <img src="docs/tangkapan-layar/hp-tagihan-light.jpg" width="100%" alt="Daftar tagihan di HP dalam bentuk kartu dengan status Menunggu dan Lunas">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Dasbor desktop.</b> Pendapatan, tren 14 hari, hasil notifikasi, dan status HP listener dalam satu layar.</td>
+    <td valign="top"><b>Dasbor di HP.</b></td>
+    <td valign="top"><b>Tagihan di HP.</b></td>
+  </tr>
+</table>
+
+<sub>Semua tangkapan layar memakai data demo fiktif (merchant "Kopi Senja") dari
+server lokal. Gambar mengikuti tema terang atau gelap GitHub Anda.</sub>
+
 ## Isi repo
 
 | Folder | Isi |
@@ -40,7 +128,7 @@ Dana tidak pernah melewati QRISTrack: server hanya membaca teks notifikasi.
 | `mcp/` | Server MCP untuk asisten AI. |
 | `scripts/` | Skrip backup Supabase. |
 | `branding/` | Logo QRISTrack. |
-| `docs/` | Panduan integrasi dan catatan rencana pengembangan. |
+| `docs/` | Panduan integrasi, catatan rencana pengembangan, dan tangkapan layar README. |
 | `docs-site/` | Situs dokumentasi statis (HTML biasa, tanpa build). |
 | `poc/` | PoC awal, referensi protokol. |
 
