@@ -16,7 +16,7 @@ const clean = (s: string, n: number): string => cpSlice(s.toWellFormed(), n);
 
 // Port server/http_app.py:723-789. Setiap c.commit() Python = satu withDb.
 async function pair(req: Request, raw: Uint8Array): Promise<Response> {
-  if ((await hitRate("pair:" + clientIp(req.headers), 300)).count > 20) {
+  if ((await hitRate("pair:" + clientIp(req.headers), 300, 21)).count > 20) {
     throw new ApiError(429, "rate_limited", "Terlalu banyak percobaan pairing.");
   }
   const data = jsonBody(raw);

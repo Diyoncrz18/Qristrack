@@ -12,7 +12,7 @@ export async function handleV1(req: Request, method: "GET" | "POST"): Promise<Re
     const raw = await readBody(req, method);
     const path = new URL(req.url).pathname;
     const merchant = await authV1(req.headers);
-    if ((await hitRate("v1:" + merchant.id, 60)).count > 120) {
+    if ((await hitRate("v1:" + merchant.id, 60, 121)).count > 120) {
       throw new ApiError(429, "rate_limited", "Terlalu banyak request. Batas 120 request/menit.");
     }
     if (path === "/api/v1/invoices" && method === "POST") {

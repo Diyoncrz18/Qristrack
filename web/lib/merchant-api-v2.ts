@@ -95,7 +95,7 @@ async function postInvoice(ctx: Ctx): Promise<Response> {
   const { req, raw, merchant, key, livemode, rl } = ctx;
   const denied = need(ctx, "invoices:write");
   if (denied) return denied;
-  if ((await hitRate(`${merchant.id}:create`, 60)).count > RATE_LIMIT) {
+  if ((await hitRate(`${merchant.id}:create`, 60, RATE_LIMIT + 1)).count > RATE_LIMIT) {
     return problem(req, 429, "rate_limited", "Terlalu banyak request", "Batas 120 pembuatan invoice/menit per akun.", undefined, {
       ...rl,
       "Retry-After": "60",
@@ -400,7 +400,7 @@ export async function handleV2(req: Request, method: "GET" | "POST"): Promise<Re
     }
     const { merchant, key } = auth;
     const now = nowMs();
-    const { count, oldest } = await hitRate(key.rateId, 60, now);
+    const { count, oldest } = await hitRate(key.rateId, 60, RATE_LIMIT + 1, now);
     const rl = {
       "RateLimit-Limit": String(RATE_LIMIT),
       "RateLimit-Remaining": String(Math.max(0, RATE_LIMIT - count)),

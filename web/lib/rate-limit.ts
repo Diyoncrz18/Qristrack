@@ -9,16 +9,19 @@ export function sweepDue(now: number): boolean {
   return true;
 }
 
-// Catat hit lalu hitung hit dalam jendela (termasuk yang ini), dalam satu transaksi sendiri.
+// Catat hit (juga yang ditolak) lalu hitung hit dalam jendela sampai `cap`, dalam satu transaksi sendiri.
+// Pemanggil mengisi cap = batas + 1 supaya biaya hitung tidak tumbuh saat banjir.
 // shortcut: tanpa kunci, request persis bersamaan di batas kuota bisa sama-sama lolos (Python juga), tambah advisory lock bila kuota harus ketat.
 // shortcut: sapuan membuang hit berumur 300 detik ke atas, naikkan bila ada jendela yang lebih panjang.
-export async function hitRate(key: string, windowS: number, now = nowMs()): Promise<{ count: number; oldest: number }> {
+export async function hitRate(key: string, windowS: number, cap: number, now = nowMs()): Promise<{ count: number; oldest: number }> {
   return withDb(async (tx) => {
     if (sweepDue(now)) await tx`DELETE FROM rate_hits WHERE hit_at <= ${now - 300_000}`;
     await tx`INSERT INTO rate_hits (key, hit_at) VALUES (${key}, ${now})`;
+    const since = now - windowS * 1000;
     const [row] = await tx<{ count: number; oldest: number }[]>`
-      SELECT count(*) AS count, min(hit_at) AS oldest FROM rate_hits
-      WHERE key = ${key} AND hit_at > ${now - windowS * 1000}`;
+      SELECT
+        (SELECT count(*) FROM (SELECT 1 FROM rate_hits WHERE key = ${key} AND hit_at > ${since} LIMIT ${cap}) s) AS count,
+        (SELECT min(hit_at) FROM rate_hits WHERE key = ${key} AND hit_at > ${since}) AS oldest`;
     return { count: row.count, oldest: row.oldest };
   });
 }
