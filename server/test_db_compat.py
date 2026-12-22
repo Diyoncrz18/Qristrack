@@ -136,9 +136,9 @@ else:
         check("skema: kolom sama dengan SQLite", all(set(cols(t)) == SQLITE_COLS[t] for t in SQLITE_COLS))
         check("skema: secret perangkat bytea", cols("devices")["secret"] == "bytea")
         check("skema: waktu bigint", cols("invoices")["created_at"] == "bigint")
-        check(f"skema: RLS aktif di {len(SQLITE_COLS)} tabel", len(SQLITE_COLS) == 16 and db.conn().execute(
+        check(f"skema: RLS aktif di {len(SQLITE_COLS)} tabel", len(SQLITE_COLS) == 17 and db.conn().execute(
             "SELECT COUNT(*) AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-            "WHERE n.nspname=? AND c.relkind='r' AND c.relrowsecurity", (db.DB_SCHEMA,)).fetchone()["n"] == 16)
+            "WHERE n.nspname=? AND c.relkind='r' AND c.relrowsecurity", (db.DB_SCHEMA,)).fetchone()["n"] == 17)
         check("skema: indeks unik payable pending", db.conn().execute(
             "SELECT indexdef FROM pg_indexes WHERE schemaname=? "
             "AND indexname='idx_invoices_pending_payable_unique'", (db.DB_SCHEMA,)).fetchone()["indexdef"]
@@ -548,8 +548,8 @@ else:
             lite = sqlite3.connect(lite_db)
             n_sqlite = {t: lite.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tabel}  # noqa: S608 nama tabel/kolom dari kode, nilai lewat parameter
             lite.close()
-            check("migrasi: jumlah baris sama di 16 tabel",
-                  len(tabel) == 16 and all(n_pg[t] == n_sqlite[t] >= 1 for t in tabel), str(n_pg))
+            check("migrasi: jumlah baris sama di 17 tabel",
+                  len(tabel) == 17 and all(n_pg[t] == n_sqlite[t] >= 1 for t in tabel), str(n_pg))
             pg_secret = pg_rows("test_migr", "SELECT secret FROM devices")[0][0]
             check("migrasi: secret perangkat identik", bytes(pg_secret) == SECRET and len(pg_secret) == 32)
             check("migrasi: status paid ikut tersalin", pg_rows(
@@ -581,7 +581,7 @@ else:
     import http.server
     import threading
     import check_supabase
-    check("check: daftar tabel aplikasi berisi 16 tabel", len(check_supabase.TABEL) == 16)
+    check("check: daftar tabel aplikasi berisi 17 tabel", len(check_supabase.TABEL) == 17)
     # URL qris_app dibangun dari bagian host:port saja: replace teks biasa
     # salah kena sandi kalau URL berbentuk postgres:postgres@host (CI).
     import secrets

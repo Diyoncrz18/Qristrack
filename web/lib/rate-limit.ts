@@ -1,33 +1,27 @@
-import { isIP } from "node:net";
+import { nowMs, withDb } from "./db";
 
-// shortcut: state di memori per instance, pindah ke tabel Postgres di fase 3.
-export const rateHits = new Map<string, number[]>();
 let lastSweep = 0;
 
-// Port server/http_app.py:82-104, 724-732: buang kunci basi paling sering sekali per 60 detik.
-function sweep(now: number): void {
-  if (now - lastSweep < 60_000) return;
+// Port server/http_app.py:82-104: sapu baris lama paling sering sekali per 60 detik per instans.
+export function sweepDue(now: number): boolean {
+  if (now - lastSweep < 60_000) return false;
   lastSweep = now;
-  for (const [key, hits] of rateHits) {
-    if (hits.length === 0 || now - hits[hits.length - 1] >= 300_000) rateHits.delete(key);
-  }
+  return true;
 }
 
-// Mencatat hit, true bila hit dalam jendela melebihi limit.
-export function hitRateLimit(key: string, limit: number, windowS: number, now = Date.now()): boolean {
-  sweep(now);
-  const hits = (rateHits.get(key) ?? []).filter((t) => now - t < windowS * 1000);
-  hits.push(now);
-  // Cukup limit + 1 hit terbaru untuk keputusan; tanpa ini daftar tumbuh tanpa batas dalam jendela.
-  if (hits.length > limit + 1) hits.splice(0, hits.length - limit - 1);
-  rateHits.set(key, hits);
-  return hits.length > limit;
-}
-
-// Keputusan 3: entri pertama X-Forwarded-For bila IP sah, selain itu "unknown".
-// shortcut: XFF dipercaya apa adanya; aman di Vercel (header ditimpa), bisa dipalsukan di build standalone
-// tanpa proxy, dan ejaan IPv6 tidak dinormalkan (Python memakai str(ip_address(...))); fase 3 menambah aturan proxy tepercaya dan batas gagal pairing yang tak bergantung IP.
-export function clientIp(headers: Headers): string {
-  const first = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  return isIP(first) ? first : "unknown";
+// Catat hit (juga yang ditolak) lalu hitung hit dalam jendela sampai `cap`, dalam satu transaksi sendiri.
+// Pemanggil mengisi cap = batas + 1 supaya biaya hitung tidak tumbuh saat banjir.
+// shortcut: tanpa kunci, request persis bersamaan di batas kuota bisa sama-sama lolos (Python juga), tambah advisory lock bila kuota harus ketat.
+// shortcut: sapuan membuang hit berumur 300 detik ke atas, naikkan bila ada jendela yang lebih panjang.
+export async function hitRate(key: string, windowS: number, cap: number, now = nowMs()): Promise<{ count: number; oldest: number }> {
+  return withDb(async (tx) => {
+    if (sweepDue(now)) await tx`DELETE FROM rate_hits WHERE hit_at <= ${now - 300_000}`;
+    await tx`INSERT INTO rate_hits (key, hit_at) VALUES (${key}, ${now})`;
+    const since = now - windowS * 1000;
+    const [row] = await tx<{ count: number; oldest: number }[]>`
+      SELECT
+        (SELECT count(*) FROM (SELECT 1 FROM rate_hits WHERE key = ${key} AND hit_at > ${since} LIMIT ${cap}) s) AS count,
+        (SELECT min(hit_at) FROM rate_hits WHERE key = ${key} AND hit_at > ${since}) AS oldest`;
+    return { count: row.count, oldest: row.oldest };
+  });
 }

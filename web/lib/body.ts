@@ -1,5 +1,5 @@
 import { ApiError } from "./errors";
-import { pyInt, type PyJson } from "./py";
+import { pyInt, pyTruthy, type PyJson } from "./py";
 
 export const BODY_LIMIT = 65_536;
 
@@ -29,4 +29,16 @@ export function jsonBody(raw: Uint8Array): { [k: string]: PyJson } {
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new ApiError(400, "invalid_json");
   return parsed as { [k: string]: PyJson };
+}
+
+// Port int(x or 0) di server/http_app.py:820-829, 857-864, dan 904-912; dipakai listener dan API v1.
+export function amountArg(v: PyJson | undefined): bigint {
+  const x = v ?? null;
+  if (typeof x === "boolean" || (typeof x === "number" && !Number.isInteger(x))) throw new ApiError(400, "amount_invalid");
+  if (!pyTruthy(x)) return 0n;
+  if (typeof x === "bigint") return x;
+  if (typeof x === "number") return BigInt(x);
+  const n = typeof x === "string" ? pyInt(x) : null;
+  if (n === null) throw new ApiError(400, "amount_invalid");
+  return n;
 }

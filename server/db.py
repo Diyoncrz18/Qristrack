@@ -120,6 +120,8 @@ CREATE TABLE IF NOT EXISTS parser_templates (
 CREATE TABLE IF NOT EXISTS contact_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
   email TEXT NOT NULL, message TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rate_hits (key TEXT NOT NULL, hit_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_rate_hits ON rate_hits (key, hit_at);
 """
 
 MIGRATIONS = [

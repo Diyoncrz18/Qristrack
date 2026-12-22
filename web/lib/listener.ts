@@ -1,33 +1,22 @@
 import { randomBytes } from "node:crypto";
 import { nowMs, withDb } from "./db";
-import { jsonBody, readBody } from "./body";
+import { amountArg, jsonBody, readBody } from "./body";
 import { authDevice } from "./device-auth";
 import { ApiError, apiErrorResponse } from "./errors";
 import { json } from "./http";
-import { cpSlice, pyInt, pyTruthy, type PyJson } from "./py";
-import { clientIp, hitRateLimit } from "./rate-limit";
+import { cpSlice, pyTruthy, type PyJson } from "./py";
+import { clientIp } from "./client-ip";
+import { hitRate } from "./rate-limit";
 import { merchantConfig, refreshDeviceStates } from "./services/devices";
 import { createInvoice, expireInvoices, invoiceJson, markInvoicePaid, MAX_AMOUNT, type InvoiceRow } from "./services/invoices";
 import { processEvent } from "./services/payments";
-
-// Port int(x or 0) di server/http_app.py:820-829 dan 857-864; dipakai bersama oleh check dan invoices.
-function amountArg(v: PyJson | undefined): bigint {
-  const x = v ?? null;
-  if (typeof x === "boolean" || (typeof x === "number" && !Number.isInteger(x))) throw new ApiError(400, "amount_invalid");
-  if (!pyTruthy(x)) return 0n;
-  if (typeof x === "bigint") return x;
-  if (typeof x === "number") return BigInt(x);
-  const n = typeof x === "string" ? pyInt(x) : null;
-  if (n === null) throw new ApiError(400, "amount_invalid");
-  return n;
-}
 
 // Metadata HP dipotong per code point; surrogate tunggal diganti U+FFFD (services._clean_text).
 const clean = (s: string, n: number): string => cpSlice(s.toWellFormed(), n);
 
 // Port server/http_app.py:723-789. Setiap c.commit() Python = satu withDb.
 async function pair(req: Request, raw: Uint8Array): Promise<Response> {
-  if (hitRateLimit(`pair:${clientIp(req.headers)}`, 20, 300)) {
+  if ((await hitRate("pair:" + clientIp(req.headers), 300, 21)).count > 20) {
     throw new ApiError(429, "rate_limited", "Terlalu banyak percobaan pairing.");
   }
   const data = jsonBody(raw);
@@ -107,7 +96,8 @@ export async function handleListener(req: Request, method: "GET" | "POST"): Prom
     }
     if (path === "/v1/listener/invoices" && method === "POST") {
       const data = jsonBody(raw);
-      const payment = await createInvoice(device.merchant_id, amountArg(data.amount), data.description, data.qrisId);
+      const payment = await withDb(async (tx) =>
+        invoiceJson(tx, await createInvoice(tx, device.merchant_id, amountArg(data.amount), data.description, data.qrisId)));
       return json(201, { payment });
     }
     if (path === "/v1/listener/invoices") {

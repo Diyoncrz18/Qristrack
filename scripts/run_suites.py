@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TIMEOUT = 900
 
 _API = ["server/test_contract_dasar.py", "server/test_contract_listener.py",
-        "server/test_contract_bayar.py", "server/test_e2e.py", "server/test_api_v2.py",
+        "server/test_contract_bayar.py", "server/test_contract_api.py", "server/test_e2e.py",
+        "server/test_api_v2.py",
         "server/test_superior.py", "server/test_db_compat.py", "server/test_parity.py"]
 SUITES: dict[str, list[str]] = {
     "sqlite": ["server/test_testdb_switch.py", "server/test_unit_pure.py", "server/test_unit_db.py",
@@ -26,11 +27,11 @@ SUITES: dict[str, list[str]] = {
               + _API + ["mcp/test_mcp.py"],
     "postgres": list(_API),
     "nextjs": ["server/test_contract_dasar.py", "server/test_contract_listener.py",
-               "server/test_contract_bayar.py"],
+               "server/test_contract_bayar.py", "server/test_contract_api.py", "server/test_api_v2.py"],
 }
 
 # Port yang dipakai suite. 8791 (live) dan 8795 (pratinjau) sengaja tidak masuk.
-TEST_PORTS = (8788, 8789, 8790, 8792, 8793, 8796, 8797, 8798, 8799)
+TEST_PORTS = (8788, 8789, 8790, 8792, 8793, 8796, 8797, 8798, 8799, 8800)
 _ENV_DB = "TEST_DATABASE_URL"
 
 

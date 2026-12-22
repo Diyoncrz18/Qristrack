@@ -1,13 +1,20 @@
 """Vektor kebenaran dari Python untuk port TypeScript (web/lib/vektor-python.json).
-Tanpa argumen: bangun ulang di memori dan bandingkan dengan berkas. Dengan --tulis: tulis berkas."""
+Tanpa argumen: bangun ulang di memori dan bandingkan dengan berkas. Dengan --tulis: tulis berkas.
+Berkas kedua web/lib/openapi.json disalin dari openapi_spec.spec() dengan aturan yang sama."""
+import base64
+import binascii
+import ipaddress
 import json
 import os
 import sys
+from urllib.parse import parse_qs
 
 import amount_parser as ap
+import openapi_spec
 import qris
 
 JALUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "lib", "vektor-python.json")
+JALUR_OPENAPI = os.path.join(os.path.dirname(JALUR), "openapi.json")
 
 N = 0
 
@@ -80,6 +87,59 @@ EKSTRAK = [
     ("Rp9", None, [r"[]a](\d)"]),
     ("Rp1.000", None, [r"(?#a\)b)Rp(?P<n>[\d.]+)"]),
 ]
+
+
+B64 = [
+    "", "YQ==", "YQ", "YQ=", "YQ===", "=YQ==", "YWJj", "YW Jj", "YW!Jj", "YQ==YWJj", "Y", "YWJjZA",
+    "YWJjZA=", "YWJjZA==", "-_-_", "+/+/", "\u00e9", "YR==",
+    base64.urlsafe_b64encode(b"1766102400000|inv_1").decode(),
+]
+
+DUMPS = [
+    r'{"b": 1, "a": [true, null, -5]}', r'{"s": "\u00e9\ud83d\ude00\u0000\u007f\"\\/\b\f\n\r\t\u001f"}',
+    r'{"x": "\ud800"}', r'{"z": {"y": 1, "x": {}}, "a": []}', '"teks"', "12345678901234567",
+]
+
+QS = [
+    "limit=", "limit=&limit=5", "limit=+2+", "a=%ZZ", "a=%C3%28", "a=1;b=2", "a+b=c+d",
+    "types=a,b&types=c", "x", "=y", "limit=%EF%BC%92",
+]
+
+# Tanpa alamat IPv4-mapped (str() berubah di Python 3.13) dan tanpa alamat berzona.
+IP = [
+    "203.0.113.10", "2001:DB8::1", "2001:db8:0:0:0:0:0:1", "2001:0db8:0000:0000:0001:0000:0000:0001",
+    "2001:db8::", "::", "::1", "1.2.3.04", "1.2.3", "bukan-ip", "",
+]
+
+
+def b64():
+    out = []
+    for s in B64:
+        try:
+            hasil = base64.urlsafe_b64decode(s.encode()).hex()
+        except binascii.Error:
+            hasil = None
+        out.append({"s": s, "hex": hasil})
+    return out
+
+
+def dumps():
+    return [{"json": t, "hasil": json.dumps(json.loads(t), sort_keys=True)} for t in DUMPS]
+
+
+def qs():
+    return [{"q": q, "hasil": {k: v[0] for k, v in parse_qs(q).items()}} for q in QS]
+
+
+def ip():
+    out = []
+    for s in IP:
+        try:
+            hasil = str(ipaddress.ip_address(s))
+        except ValueError:
+            hasil = None
+        out.append({"s": s, "hasil": hasil})
+    return out
 
 
 def _dinamis_statis():
@@ -161,7 +221,7 @@ def ekstrak():
 
 def bangun():
     return {"teks_int": teks_int(), "nilai_json": nilai_json(), "pola_bawaan": pola_bawaan(), "ekstrak": ekstrak(),
-            "dinamis": dinamis(), "sampel": sampel()}
+            "dinamis": dinamis(), "sampel": sampel(), "b64": b64(), "dumps": dumps(), "qs": qs(), "ip": ip()}
 
 
 def serialkan(d):
@@ -169,9 +229,10 @@ def serialkan(d):
 
 
 if "--tulis" in sys.argv:
-    with open(JALUR, "w", encoding="utf-8", newline="\n") as f:
-        f.write(serialkan(bangun()))
-    print("ditulis", os.path.normpath(JALUR))
+    for jalur, isi in ((JALUR, bangun()), (JALUR_OPENAPI, openapi_spec.spec())):
+        with open(jalur, "w", encoding="utf-8", newline="\n") as f:
+            f.write(serialkan(isi))
+        print("ditulis", os.path.normpath(jalur))
     sys.exit(0)
 
 with open(JALUR, encoding="utf-8", newline="") as f:
@@ -179,5 +240,8 @@ with open(JALUR, encoding="utf-8", newline="") as f:
 baru = bangun()
 for bagian in baru:
     check(f"vektor {bagian} mutakhir", ada.get(bagian) == baru[bagian])
+
+with open(JALUR_OPENAPI, encoding="utf-8") as f:
+    check("openapi mutakhir", json.loads(f.read()) == openapi_spec.spec())
 
 print(f"Semua {N} pemeriksaan lolos.")
