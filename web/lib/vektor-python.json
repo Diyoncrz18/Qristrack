@@ -878,5 +878,383 @@
    "s": "",
    "hasil": null
   }
+ ],
+ "ssrf": [
+  {
+   "url": "http://127.0.0.1/",
+   "lokal": false,
+   "hasil": "alamat loopback ditolak"
+  },
+  {
+   "url": "http://localhost/",
+   "lokal": false,
+   "hasil": "alamat loopback ditolak"
+  },
+  {
+   "url": "http://[::1]/",
+   "lokal": false,
+   "hasil": "alamat loopback ditolak"
+  },
+  {
+   "url": "https://127.0.0.1/",
+   "lokal": false,
+   "hasil": "alamat loopback ditolak"
+  },
+  {
+   "url": "https://localhost/",
+   "lokal": false,
+   "hasil": "alamat loopback ditolak"
+  },
+  {
+   "url": "https://[::1]/",
+   "lokal": false,
+   "hasil": "alamat loopback ditolak"
+  },
+  {
+   "url": "http://8.8.8.8/",
+   "lokal": false,
+   "hasil": "hanya HTTPS yang diizinkan"
+  },
+  {
+   "url": "https://8.8.8.8/",
+   "lokal": false,
+   "hasil": ""
+  },
+  {
+   "url": "ftp://8.8.8.8/",
+   "lokal": false,
+   "hasil": "skema tidak didukung"
+  },
+  {
+   "url": "https://127.0.0.2/",
+   "lokal": false,
+   "hasil": "alamat privat ditolak"
+  },
+  {
+   "url": "https://10.0.0.5:8443/x",
+   "lokal": false,
+   "hasil": "alamat privat ditolak"
+  },
+  {
+   "url": "http://127.0.0.1/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "http://localhost/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "http://[::1]/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "https://127.0.0.1/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "https://localhost/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "https://[::1]/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "http://8.8.8.8/",
+   "lokal": true,
+   "hasil": "hanya HTTPS yang diizinkan"
+  },
+  {
+   "url": "https://8.8.8.8/",
+   "lokal": true,
+   "hasil": ""
+  },
+  {
+   "url": "ftp://8.8.8.8/",
+   "lokal": true,
+   "hasil": "skema tidak didukung"
+  },
+  {
+   "url": "https://127.0.0.2/",
+   "lokal": true,
+   "hasil": "alamat privat ditolak"
+  },
+  {
+   "url": "https://10.0.0.5:8443/x",
+   "lokal": true,
+   "hasil": "alamat privat ditolak"
+  }
+ ],
+ "ip_blokir": [
+  {
+   "ip": "0.0.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "0.255.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "10.0.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "10.255.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "127.0.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "127.255.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "169.254.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "169.254.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "172.16.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "172.31.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.0.255",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.0.170",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.0.171",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.2.0",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.2.255",
+   "blokir": true
+  },
+  {
+   "ip": "192.168.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "192.168.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "198.18.0.0",
+   "blokir": false
+  },
+  {
+   "ip": "198.19.255.255",
+   "blokir": false
+  },
+  {
+   "ip": "198.51.100.0",
+   "blokir": true
+  },
+  {
+   "ip": "198.51.100.255",
+   "blokir": true
+  },
+  {
+   "ip": "203.0.113.0",
+   "blokir": true
+  },
+  {
+   "ip": "203.0.113.255",
+   "blokir": true
+  },
+  {
+   "ip": "240.0.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "255.255.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "192.0.0.9",
+   "blokir": false
+  },
+  {
+   "ip": "192.0.0.10",
+   "blokir": false
+  },
+  {
+   "ip": "0000:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "0000:0000:0000:0000:0000:ffff:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "0000:0000:0000:0000:0000:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "0064:ff9b:0001:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "0064:ff9b:0001:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "0100:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "0100:0000:0000:0000:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "2001:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "2001:01ff:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "2001:0db8:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "2001:0db8:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "2002:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "3fff:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "3fff:0fff:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "fc00:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "fe80:0000:0000:0000:0000:0000:0000:0000",
+   "blokir": true
+  },
+  {
+   "ip": "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": true
+  },
+  {
+   "ip": "2001:0001:0000:0000:0000:0000:0000:0001",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0001:0000:0000:0000:0000:0000:0002",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0003:0000:0000:0000:0000:0000:0000",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0003:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0004:0112:0000:0000:0000:0000:0000",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0004:0112:ffff:ffff:ffff:ffff:ffff",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0020:0000:0000:0000:0000:0000:0000",
+   "blokir": false
+  },
+  {
+   "ip": "2001:002f:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": false
+  },
+  {
+   "ip": "2001:0030:0000:0000:0000:0000:0000:0000",
+   "blokir": false
+  },
+  {
+   "ip": "2001:003f:ffff:ffff:ffff:ffff:ffff:ffff",
+   "blokir": false
+  },
+  {
+   "ip": "100.64.0.0",
+   "blokir": true
+  },
+  {
+   "ip": "100.127.255.255",
+   "blokir": true
+  },
+  {
+   "ip": "100.128.0.0",
+   "blokir": false
+  },
+  {
+   "ip": "224.0.0.1",
+   "blokir": true
+  },
+  {
+   "ip": "ff02::1",
+   "blokir": true
+  },
+  {
+   "ip": "8.8.8.8",
+   "blokir": false
+  },
+  {
+   "ip": "2001:4860:4860::8888",
+   "blokir": false
+  },
+  {
+   "ip": "::ffff:10.0.0.1",
+   "blokir": true
+  },
+  {
+   "ip": "::ffff:8.8.8.8",
+   "blokir": false
+  }
  ]
 }

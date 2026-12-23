@@ -12,6 +12,7 @@ from urllib.parse import parse_qs
 import amount_parser as ap
 import openapi_spec
 import qris
+import webhooks
 
 JALUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "lib", "vektor-python.json")
 JALUR_OPENAPI = os.path.join(os.path.dirname(JALUR), "openapi.json")
@@ -219,9 +220,42 @@ def ekstrak():
     return [{"teks": t, "pkg": k, "pola": p, "hasil": ap.extract_amount(t, k, p)} for t, k, p in EKSTRAK]
 
 
+def ssrf():
+    urls = [f"{skema}://{host}/" for skema in ("http", "https") for host in ("127.0.0.1", "localhost", "[::1]")]
+    urls += ["http://8.8.8.8/", "https://8.8.8.8/", "ftp://8.8.8.8/", "https://127.0.0.2/", "https://10.0.0.5:8443/x"]
+    lama = os.environ.get("ALLOW_LOCAL_WEBHOOKS")
+    out = []
+    for lokal in (False, True):
+        os.environ["ALLOW_LOCAL_WEBHOOKS"] = "1" if lokal else "0"
+        out += [{"url": u, "lokal": lokal, "hasil": webhooks._url_blocked(u)} for u in urls]
+    if lama is None:
+        del os.environ["ALLOW_LOCAL_WEBHOOKS"]
+    else:
+        os.environ["ALLOW_LOCAL_WEBHOOKS"] = lama
+    return out
+
+
+def ip_blokir():
+    alamat = []
+    for c in (ipaddress._IPv4Constants, ipaddress._IPv6Constants):
+        for n in c._private_networks + c._private_networks_exceptions:
+            # exploded: str() alamat IPv4-mapped berubah di Python 3.13
+            alamat += [n[0].exploded, n[-1].exploded]
+    alamat += ["100.64.0.0", "100.127.255.255", "100.128.0.0", "198.18.0.0", "198.19.255.255", "224.0.0.1",
+               "ff02::1", "8.8.8.8", "2001:4860:4860::8888", "::ffff:10.0.0.1", "::ffff:8.8.8.8"]
+    out = []
+    for a in dict.fromkeys(alamat):
+        if a == "127.0.0.1" or ipaddress.ip_address(a) == ipaddress.ip_address("::1"):
+            continue  # loopback sudah diuji di ssrf
+        url = f"https://[{a}]/" if ":" in a else f"https://{a}/"
+        out.append({"ip": a, "blokir": webhooks._url_blocked(url) != ""})
+    return out
+
+
 def bangun():
     return {"teks_int": teks_int(), "nilai_json": nilai_json(), "pola_bawaan": pola_bawaan(), "ekstrak": ekstrak(),
-            "dinamis": dinamis(), "sampel": sampel(), "b64": b64(), "dumps": dumps(), "qs": qs(), "ip": ip()}
+            "dinamis": dinamis(), "sampel": sampel(), "b64": b64(), "dumps": dumps(), "qs": qs(), "ip": ip(),
+            "ssrf": ssrf(), "ip_blokir": ip_blokir()}
 
 
 def serialkan(d):

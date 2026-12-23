@@ -24,6 +24,7 @@ export default defineConfig({
         "lib/body.ts": penuh,
         "lib/client-ip.ts": penuh,
         "lib/qris.ts": penuh,
+        "lib/outbound.ts": penuh,
         "lib/services/time.ts": penuh,
       },
     },
