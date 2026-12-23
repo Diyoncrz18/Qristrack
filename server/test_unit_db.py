@@ -21,6 +21,7 @@ os.environ.pop("OPERATOR_EMAIL", None)
 os.environ.pop("ALLOW_LOCAL_WEBHOOKS", None)
 
 import db
+import notify
 import security
 import webhooks
 
@@ -345,6 +346,12 @@ check("start(): thread worker mengirim", row("r2")["status"] == "delivered" and 
 real_stop.set()
 th.join(5)
 check("worker berhenti saat _stop di-set", not th.is_alive())
+
+# ---- notify: Discord menjawab 403 (error code: 1010) untuk User-Agent bawaan urllib ----
+C.execute("UPDATE merchants SET discord_webhook_url=? WHERE id='m1'", (URL,)); C.commit()
+check("notifikasi Discord sampai ke penerima", notify.send_test("m1", "discord") == ("ok", "200"))
+ua = HITS[-1]["headers"]["user-agent"]
+check("notifikasi membawa User-Agent QRISTrack-Webhooks/1", ua == "QRISTrack-Webhooks/1", ua)
 
 srv.shutdown()
 print(f"Semua {N} pemeriksaan lolos.")
