@@ -53,16 +53,21 @@ LAMA = "whsec_" + base64.b64encode(b"l" * 32).decode()
 # ---------- penerima ----------
 class _Penangan(BaseHTTPRequestHandler):
     TUNDA = {"/diam": 20, "/lambat": 0.5, "/lama": 3}
-    STATUS = {"/gagal": 500, "/pindah": 302}  # selain ini 200, kecuali /ganti
+    STATUS = {"/gagal": 500, "/pindah": 302, "/lama": 500}  # selain ini 200, kecuali /ganti
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         self.server.catatan.append((self.path, {
+            "metode": self.command,
             "headers": {k.lower(): v for k, v in self.headers.items()}, "body": body, "t": time.time()}))
-        time.sleep(self.TUNDA.get(self.path, 0))
+        tunda, status = self.TUNDA.get(self.path, 0), self.STATUS.get(self.path, 200)
+        if self.path == "/ganti":
+            status = self.server.status
+        elif self.path == "/lama" and len(self.server.hits("/lama")) > 1:
+            tunda, status = 0, 200  # hanya kiriman pertama yang lambat dan gagal
+        time.sleep(tunda)
         try:
-            self.send_response(self.server.status if self.path == "/ganti"
-                               else self.STATUS.get(self.path, 200))
+            self.send_response(status)
             if self.path == "/pindah":
                 self.send_header("Location", "/tujuan")
             self.send_header("Content-Length", "0")
@@ -318,13 +323,13 @@ try:
         "SELECT id FROM api_events WHERE id=? AND merchant_id='m_wh' AND type='payment.paid'",
         (p["id"],))) == 1, p)
     ts = h["webhook-timestamp"]
-    check("header kiriman", h["content-type"] == "application/json"
+    check("header kiriman", hit["metode"] == "POST" and h["content-type"] == "application/json"
           and h["user-agent"] == "QRISTrack-Webhooks/1" and h["webhook-id"] == p["id"]
           and abs(int(ts) - hit["t"]) <= 10 and sah(hit, SEMUA) and h["x-kq-timestamp"] == ts
           and h["x-kq-signature"] == hmac.new(SEMUA.encode(), f"{ts}.".encode() + hit["body"],
                                               hashlib.sha256).hexdigest()
           and h["content-length"] == str(len(hit["body"])) and "transfer-encoding" not in h
-          and hit["body"] == r["payload"].encode(), (h, hit["body"], r["payload"]))
+          and hit["body"] == r["payload"].encode(), (hit, r["payload"]))
     check("baris delivered", r["status"] == "delivered" and r["status_code"] == 200
           and r["attempts"] == 1 and r["error"] == "" and 0 <= ms() - r["delivered_at"] <= 10_000, r)
 
@@ -367,7 +372,8 @@ try:
     for nama, path, kolom in KANAL:
         tunggu(lambda path=path: len(penerima.hits(path)) >= 2)
         check(f"{nama} lunas", muatan(path).count({kolom: TEKS[0]}) == 1
-              and all(h["headers"]["content-type"] == "application/json" for h in penerima.hits(path)),
+              and all((h["metode"], h["headers"]["content-type"]) == ("POST", "application/json")
+                      for h in penerima.hits(path)),
               penerima.hits(path))
         check(f"{nama}: mode uji juga diberi tahu", muatan(path).count({kolom: TEKS[1]}) == 1, muatan(path))
     out = kirim_event("d_m_wh", 10304, 10405)
@@ -556,9 +562,12 @@ try:
     cron()
     pertama.result()
     tunggu(lambda: len(penerima.hits("/lama")) >= 2 and baris("w_ulang")["status"] == "delivered", 15)
+    # Hasil 500 kiriman pertama tiba 3 detik setelah hit-nya dan tidak boleh menimpa yang baru.
+    time.sleep(max(0, penerima.hits("/lama")[0]["t"] + 5 - time.time()))
     r = baris("w_ulang")
     check("kirim ulang di tengah kiriman", di_tengah and len(penerima.hits("/lama")) == 2
-          and r["status"] == "delivered" and r["attempts"] == 1, (di_tengah, len(penerima.hits("/lama")), r))
+          and r["status"] == "delivered" and r["attempts"] == 1 and r["status_code"] == 200
+          and r["error"] == "", (di_tengah, len(penerima.hits("/lama")), r))
 
     print(f"Semua {len(PASS)} pemeriksaan lolos.")
 finally:
