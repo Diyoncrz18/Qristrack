@@ -2,6 +2,7 @@ import { handleV1 } from "../../../../lib/merchant-api";
 import { unsupported } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export const GET = (req: Request) => handleV1(req, "GET");
 export const HEAD = GET;
