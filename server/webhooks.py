@@ -26,6 +26,7 @@ import db
 
 # Jeda antarpercobaan (detik): total rentang ±3 hari, 9 percobaan.
 RETRY_DELAYS = [60, 300, 1800, 7200, 18000, 36000, 86400, 172800]
+CLAIM_MS = 120_000  # lama sewa satu baris selama dikirim
 _stop = threading.Event()
 
 
@@ -151,31 +152,50 @@ def _deliver(row) -> tuple[int, str]:
         return 0, f"{type(e).__name__}: {e}"[:200]
 
 
+def _claim(row) -> int | None:
+    """Sewa baris sebelum dikirim agar pengirim lain pada database yang sama
+    tidak mengirimnya juga. None bila sudah diambil pihak lain."""
+    lease = db.now_ms() + CLAIM_MS
+    c = db.conn()
+    cur = c.execute(
+        "UPDATE webhook_deliveries SET next_retry_at=? "
+        "WHERE id=? AND status='pending' AND next_retry_at=?",
+        (lease, row["id"], row["next_retry_at"]))
+    c.commit()
+    return lease if cur.rowcount else None
+
+
 def _tick() -> None:
     now = db.now_ms()
     rows = db.conn().execute(
         "SELECT * FROM webhook_deliveries WHERE status='pending' "
         "AND next_retry_at<=? ORDER BY next_retry_at LIMIT 20", (now,)).fetchall()
     for row in rows:
+        lease = _claim(row)
+        if lease is None:
+            continue
         status_code, error = _deliver(row)
         attempts = row["attempts"] + 1
         c = db.conn()
         if 200 <= status_code < 300:
             c.execute(
                 "UPDATE webhook_deliveries SET status='delivered', "
-                "status_code=?, attempts=?, error='', delivered_at=? WHERE id=?",
-                (status_code, attempts, db.now_ms(), row["id"]))
+                "status_code=?, attempts=?, error='', delivered_at=? "
+                "WHERE id=? AND status='pending' AND next_retry_at=?",
+                (status_code, attempts, db.now_ms(), row["id"], lease))
         elif attempts > len(RETRY_DELAYS):
             c.execute(
                 "UPDATE webhook_deliveries SET status='failed', "
-                "status_code=?, attempts=?, error=? WHERE id=?",
-                (status_code, attempts, error, row["id"]))
+                "status_code=?, attempts=?, error=? "
+                "WHERE id=? AND status='pending' AND next_retry_at=?",
+                (status_code, attempts, error, row["id"], lease))
         else:
             c.execute(
                 "UPDATE webhook_deliveries SET status_code=?, attempts=?, "
-                "error=?, next_retry_at=? WHERE id=?",
+                "error=?, next_retry_at=? "
+                "WHERE id=? AND status='pending' AND next_retry_at=?",
                 (status_code, attempts, error,
-                 db.now_ms() + RETRY_DELAYS[attempts - 1] * 1000, row["id"]))
+                 db.now_ms() + RETRY_DELAYS[attempts - 1] * 1000, row["id"], lease))
         c.commit()
 
 
