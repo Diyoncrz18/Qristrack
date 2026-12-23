@@ -329,6 +329,7 @@ try:
           and h["x-kq-signature"] == hmac.new(SEMUA.encode(), f"{ts}.".encode() + hit["body"],
                                               hashlib.sha256).hexdigest()
           and h["content-length"] == str(len(hit["body"])) and "transfer-encoding" not in h
+          and h["accept-encoding"] == "identity"
           and hit["body"] == r["payload"].encode(), (hit, r["payload"]))
     check("baris delivered", r["status"] == "delivered" and r["status_code"] == 200
           and r["attempts"] == 1 and r["error"] == "" and 0 <= ms() - r["delivered_at"] <= 10_000, r)

@@ -81,13 +81,15 @@ export function postOut(
       });
     try {
       // autoSelectFamily: lookup selalu diminta daftar alamat (belum ada di tipe RequestOptions).
-      const opsiKirim: https.RequestOptions & { autoSelectFamily: boolean } = {
+      const opsiKirim: https.RequestOptions & { autoSelectFamily: boolean; autoSelectFamilyAttemptTimeout: number } = {
         method: "POST",
-        headers: { ...headers, "content-length": Buffer.byteLength(body) },
+        headers: { ...headers, "content-length": Buffer.byteLength(body), "accept-encoding": "identity" },
         agent: false,
         signal: batas,
         lookup: periksa,
         autoSelectFamily: true,
+        // Bawaan 250 ms per alamat menggagalkan penerima yang lambat tersambung bila alamat berikutnya mati; Python memberi 15 detik.
+        autoSelectFamilyAttemptTimeout: 5000,
       };
       const req = (u.protocol === "https:" ? https : http).request(u, opsiKirim);
       req.on("response", (res) => {

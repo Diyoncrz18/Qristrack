@@ -29,12 +29,12 @@ describe("penjaga SSRF sama dengan Python", () => {
 });
 
 describe("postOut ke server lokal", () => {
-  const diterima: { method?: string; url?: string; length?: string; body: string }[] = [];
+  const diterima: { method?: string; url?: string; length?: string; encoding?: string; body: string }[] = [];
   const server = createServer((req, res) => {
     const potongan: Buffer[] = [];
     req.on("data", (c) => potongan.push(c));
     req.on("end", () => {
-      diterima.push({ method: req.method, url: req.url, length: req.headers["content-length"], body: Buffer.concat(potongan).toString() });
+      diterima.push({ method: req.method, url: req.url, length: req.headers["content-length"], encoding: req.headers["accept-encoding"], body: Buffer.concat(potongan).toString() });
       if (req.url === "/diam") return;
       if (req.url === "/putus") return void req.socket.destroy();
       if (req.url === "/101") return void req.socket.end("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n");
@@ -53,7 +53,7 @@ describe("postOut ke server lokal", () => {
     const body = '{"nama":"é 😀"}';
     expect(await postOut(`${dasar}/200`, body, { "content-type": "application/json" }, 5000))
       .toEqual({ kind: "ok", status: 200, error: "" });
-    expect(diterima).toEqual([{ method: "POST", url: "/200", length: String(Buffer.byteLength(body)), body }]);
+    expect(diterima).toEqual([{ method: "POST", url: "/200", length: String(Buffer.byteLength(body)), encoding: "identity", body }]);
   });
   it.each([500, 302])("%i menjadi rejected tanpa mengikuti redirect", async (status) => {
     expect(await kirim(`/${status}`)).toEqual({ kind: "rejected", status, error: `HTTP ${status}` });
@@ -70,6 +70,12 @@ describe("postOut ke server lokal", () => {
     expect(hasil).toMatchObject({ kind: "network", status: 0 });
     expect(hasil.error).not.toContain("timed out");
     expect(Date.now() - mulai).toBeLessThan(2000);
+  });
+  it("alamat pertama yang lambat tidak ditinggalkan setelah 250 ms", async () => {
+    const resolve = resolveTo("198.18.0.7", "127.0.0.1");
+    const url = `${dasar.replace("127.0.0.1", "localhost")}/200`;
+    expect(await postOut(url, "{}", {}, 1000, resolve)).toEqual({ kind: "network", status: 0, error: "TimeoutError: timed out" });
+    expect(diterima).toEqual([]);
   });
   it("header tidak sah: network, tidak melempar", async () => {
     expect(await postOut(`${dasar}/200`, "{}", { "x-a": "a\nb" }, 5000)).toMatchObject({ kind: "network", status: 0 });
