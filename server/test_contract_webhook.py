@@ -14,6 +14,7 @@ import hmac
 import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -110,8 +111,8 @@ def tunggu(fungsi, detik=10):
     return bool(ya)
 
 
-def req(method, path, body=None, headers=None):
-    r = urllib.request.Request(BASE + path, data=body, method=method, headers=headers or {})
+def req(method, path, body=None, headers=None, base=BASE):
+    r = urllib.request.Request(base + path, data=body, method=method, headers=headers or {})
     try:
         with urllib.request.urlopen(r, timeout=70) as resp:
             return resp.status, resp.read()
@@ -182,6 +183,16 @@ def cron(retensi=False):
     subprocess.run([sys.executable, "-c", _CRON_PY] + ["retensi"] * retensi,
                    cwd=os.path.dirname(os.path.abspath(__file__)), env=ENV, check=True, timeout=120)
     return None
+
+
+def cron_ditolak(base, *otorisasi):
+    """Panggilan cron dengan tiap header Authorization itu (None: tanpa header) yang tidak dijawab 401."""
+    lolos = []
+    for nilai in otorisasi:
+        s, b = req("GET", "/api/internal/cron", headers={} if nilai is None else {"Authorization": nilai}, base=base)
+        if s != 401 or json.loads(b)["code"] != "unauthorized":
+            lolos.append((nilai, s, b))
+    return lolos
 
 
 def cron_paralel(n):
@@ -426,6 +437,31 @@ try:
             testdb.execute("DROP FUNCTION IF EXISTS tahan_commit CASCADE")
 
     # ---------- C. coba ulang ----------
+    if NEXT:  # Python tidak punya route cron
+        kirim_db("w_tutup", u("/ok-tutup"))
+        lolos = cron_ditolak(BASE, None, "Bearer salah", "Bearer undefined", "Bearer ", "rahasia-cron-uji")
+        s, _ = req("PUT", "/api/internal/cron", headers={"Authorization": "Bearer rahasia-cron-uji"})
+        r = baris("w_tutup")
+        check("cron tertutup", lolos == [] and s == 405 and r["attempts"] == 0
+              and penerima.hits("/ok-tutup") == [], (lolos, s, r))
+
+        with socket.socket() as sk:
+            sk.bind(("127.0.0.1", 0))
+            port2 = sk.getsockname()[1]
+        env2 = dict(ENV, PORT=str(port2))
+        del env2["CRON_SECRET"]
+        proc2 = subprocess.Popen(testdb.server_cmd(), cwd=testdb.server_cwd(), env=env2,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            testdb.wait_ready(f"http://127.0.0.1:{port2}", proc2)
+            lolos = cron_ditolak(f"http://127.0.0.1:{port2}", None, "Bearer undefined", "Bearer ")
+            r = baris("w_tutup")
+            check("cron tanpa CRON_SECRET", lolos == [] and r["attempts"] == 0
+                  and penerima.hits("/ok-tutup") == [], (lolos, r))
+        finally:
+            proc2.terminate()
+            proc2.wait(10)
+
     pool = ThreadPoolExecutor(1)
     kirim_db("w_diam", u("/diam"))
     diam = pool.submit(cron)
@@ -530,6 +566,24 @@ try:
     cron_paralel(4)
     check("sapuan bersamaan", *offline(2))
 
+    if NEXT:  # di Python kegagalan pekerja hanya masuk log
+        testdb.execute(HIDUP)
+        testdb.execute("UPDATE devices SET last_seen_at=0 WHERE id IN ('d_m_lama','d_m_kosong')")
+        kirim_db("w_sebagian", u("/ok-sebagian"))
+        try:
+            testdb.execute("CREATE FUNCTION tolak_hp() RETURNS trigger LANGUAGE plpgsql AS "
+                           "$$ BEGIN RAISE EXCEPTION 'ditolak pemicu uji'; END $$")
+            testdb.execute("CREATE TRIGGER tolak_hp BEFORE UPDATE ON devices FOR EACH ROW "
+                           "WHEN (NEW.merchant_id='m_hp') EXECUTE FUNCTION tolak_hp()")
+            s, b = req("GET", "/api/internal/cron", headers={"Authorization": "Bearer rahasia-cron-uji"})
+        finally:
+            testdb.execute("DROP FUNCTION IF EXISTS tolak_hp CASCADE")
+        r = baris("w_sebagian")
+        lain = testdb.query("SELECT online_state FROM devices WHERE id IN ('d_m_lama','d_m_kosong')")
+        check("satu pekerjaan gagal: 500, sisanya tetap selesai",
+              s == 500 and json.loads(b) == {"code": "cron_failed", "message": "hp_offline"}
+              and r["status"] == "delivered" and lain == [{"online_state": 0}] * 2, (s, b, r, lain))
+
     # ---------- F. retensi (data sama dengan test_e2e.py) ----------
     for sql, isi in (
             ("INSERT INTO seen_signatures (device_id, signature, seen_at) VALUES ('d',?,?)",
@@ -551,7 +605,10 @@ try:
             "INSERT INTO webhook_deliveries (id, merchant_id, event_type, url, payload, status, "
             "next_retry_at, created_at) VALUES (?,'m','payment.paid','https://x','{}',?,?,?)",
             (wid, status, now + HOUR, now - hari * HARI))
-    cron(retensi=True)
+    j = cron(retensi=True)
+    if NEXT:
+        check("retensi: jumlah terhapus", j["ok"] is True and j["retensi"] == {
+            "seen_signatures": 1, "idempotency_keys": 1, "webhook_deliveries": 2, "events": 1, "api_events": 1}, j)
     for nama, sql, sisa in (
             ("seen_signatures", "SELECT signature AS k FROM seen_signatures WHERE device_id='d'", ["baru"]),
             ("idempotency_keys", "SELECT key AS k FROM idempotency_keys WHERE merchant_id='m'", ["baru"]),
@@ -562,6 +619,13 @@ try:
             ("contact_messages: tidak dihapus", "SELECT email AS k FROM contact_messages", ["x@x.id"])):
         ada = sorted(r["k"] for r in testdb.query(sql))
         check(f"retensi {nama}", ada == sisa, ada)
+    if NEXT:
+        testdb.execute("UPDATE webhook_deliveries SET status='failed' WHERE id='w-lama-pending'")
+        with testdb._pg(testdb.SUITE) as c:  # "Kirim ulang" belum di-commit saat sapuan berjalan
+            c.execute("UPDATE webhook_deliveries SET status='pending' WHERE id='w-lama-pending'")
+            cron(retensi=True)
+        ada = testdb.query("SELECT status FROM webhook_deliveries WHERE id='w-lama-pending'")
+        check("retensi: kirim ulang bersamaan tidak terhapus", ada == [{"status": "pending"}], ada)
 
     # ---------- G. tanpa dobel ----------
     kirim_db("w_sewa", u("/ok-sewa"), due=ms() + 100_000)
@@ -599,6 +663,46 @@ try:
     check("kirim ulang di tengah kiriman", di_tengah and len(penerima.hits("/lama")) == 2
           and r["status"] == "delivered" and r["attempts"] == 1 and r["status_code"] == 200
           and r["error"] == "", (di_tengah, len(penerima.hits("/lama")), r))
+
+    if NEXT:
+        # Sisa bagian C yang jatuh tempo lagi (mis. /diam) akan menahan pekerja Python 15 detik.
+        testdb.execute("UPDATE webhook_deliveries SET next_retry_at=? WHERE status='pending'", (ms() + HOUR,))
+        for n in range(20):
+            testdb.execute(
+                "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable, status, created_at, "
+                "expires_at) VALUES (?,'m_wh',?,1,?,'pending',?,?)",
+                (f"inv_campur_{n}", 50_000 + n, 50_001 + n, ms(), ms() + HOUR))
+        pekerja = subprocess.Popen([sys.executable, "-c", "import webhooks; webhooks.run_forever()"],
+                                   cwd=os.path.dirname(os.path.abspath(__file__)), env=ENV,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            kirim_db("w_siap", u("/ok-siap"))  # tanpa cron() hanya pekerja Python yang bisa mengirimnya
+            siap = hasil("w_siap", detik=30)["status"] == "delivered"
+            for n in range(60):
+                kirim_db(f"w_campur_{n}", u("/lambat"))
+
+            def campur():
+                return testdb.query("SELECT url, payload, status, attempts FROM webhook_deliveries "
+                                    "WHERE id LIKE 'w_campur_%' OR invoice_id LIKE 'inv_campur_%'")
+            with ThreadPoolExecutor(3) as ex:
+                putaran = [ex.submit(cron) for _ in range(3)]
+                out = kirim_event("d_m_wh", *range(50_001, 50_021))
+                for t in putaran:
+                    t.result()
+            tunggu(lambda: all(r["status"] == "delivered" for r in campur()), 40)
+            rs = campur()
+            # 60 baris ke /lambat, lalu 20 payment.paid ke tiga endpoint m_wh yang menerimanya.
+            harap = sorted((r["url"], json.loads(r["payload"])["id"]) for r in rs)
+            ids = {i for _, i in harap}
+            tiba = sorted((u(p), h["headers"]["webhook-id"]) for p, h in penerima.catatan
+                          if h["headers"].get("webhook-id") in ids)
+            check("server Python dan Next.js berbagi database", siap and pekerja.poll() is None
+                  and out == (200, ["paid"] * 20) and len(rs) == 60 + 20 * 3 and tiba == harap
+                  and all((r["status"], r["attempts"]) == ("delivered", 1) for r in rs),
+                  (siap, pekerja.poll(), out, len(rs), len(tiba), [r for r in rs if r["status"] != "delivered"][:3]))
+        finally:
+            pekerja.terminate()
+            pekerja.wait(10)
 
     print(f"Semua {len(PASS)} pemeriksaan lolos.")
 finally:
