@@ -1,4 +1,5 @@
 // Pengiriman webhook dan notifikasi, port _claim, _secrets_for, dan _tick (server/webhooks.py).
+import { setTimeout as sleep } from "node:timers/promises";
 import { nowMs, withDb } from "../db";
 import { notificationPosts, notificationText, type Channels } from "../notify";
 import { postOut } from "../outbound";
@@ -69,17 +70,24 @@ export async function dispatchEvent(
   deliveryIds: string[],
 ): Promise<void> {
   try {
-    const [kanal] = await withDb((tx) => tx<Channels[]>`SELECT m.telegram_bot_token, m.telegram_chat_id,
-        m.discord_webhook_url, m.slack_webhook_url
-      FROM api_events e LEFT JOIN merchants m ON m.id=e.merchant_id
-      WHERE e.id=${eventId} AND e.merchant_id=${merchantId}`);
+    let kanal: Channels | undefined;
+    // Diulang: Next.js menjalankan after() begitu klien putus, mungkin sebelum COMMIT.
+    for (let cek = 0; !kanal && cek < 10; cek++) {
+      if (cek) await sleep(500);
+      [kanal] = await withDb((tx) => tx<Channels[]>`SELECT m.telegram_bot_token, m.telegram_chat_id,
+          m.discord_webhook_url, m.slack_webhook_url
+        FROM api_events e LEFT JOIN merchants m ON m.id=e.merchant_id
+        WHERE e.id=${eventId} AND e.merchant_id=${merchantId}`);
+    }
     if (!kanal) return; // transaksi event batal setelah after() dijadwalkan
     const teks = notificationText(type, data);
     const posts = teks ? notificationPosts(kanal, teks) : [];
+    // Discord mewajibkan User-Agent yang sah; bawaan urllib ditolak 403.
+    const headers = { "content-type": "application/json", "user-agent": "QRISTrack-Webhooks/1" };
     // allSettled: klaim yang gagal tidak boleh mengakhiri after() selagi notifikasi masih dikirim.
     const [webhook] = await Promise.allSettled([
       deliveryIds.length ? deliverDue(deliveryIds) : 0,
-      ...posts.map((p) => postOut(p.url, p.body, { "content-type": "application/json" }, 10_000)),
+      ...posts.map((p) => postOut(p.url, p.body, headers, 10_000)),
     ]);
     if (webhook.status === "rejected") throw webhook.reason;
   } catch (e) {

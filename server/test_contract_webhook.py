@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import subprocess
@@ -138,11 +139,15 @@ def rp(n):
     return "Rp" + f"{n:,}".replace(",", ".")
 
 
-def kirim_event(device, *nominal):
-    """Satu batch event DANA; balikan (status, daftar outcome)."""
-    body = json.dumps({"events": [
+def isi_event(*nominal):
+    return json.dumps({"events": [
         {"id": f"ev-{n}", "pkg": "id.dana", "title": "Pembayaran Masuk",
          "text": f"{rp(n)} diterima di Toko."} for n in nominal]})
+
+
+def kirim_event(device, *nominal):
+    """Satu batch event DANA; balikan (status, daftar outcome)."""
+    body = isi_event(*nominal)
     s, b = req("POST", EV, body.encode(), signed(EV, body, device=device))
     return s, [r["outcome"] for r in json.loads(b)["results"]] if s == 200 else b
 
@@ -304,6 +309,7 @@ try:
             ("inv_keterangan", "m_wh", 10304, "", "Kopi susu", 1),
             ("inv_tanpa_rujukan", "m_wh", 10405, "", "", 1),
             ("inv_kanal", "m_wh", 10506, "KANAL", "", 1),
+            ("inv_putus", "m_wh", 10607, "PUTUS", "", 1),
             ("inv_lama", "m_lama", 20001, "", "", 1),
             ("inv_kosong", "m_kosong", 30001, "", "", 1),
             ("inv_hp", "m_hp", 40001, "", "", 1)):
@@ -394,6 +400,30 @@ try:
           and muatan("/slack")[4:] == [{"text": LUNAS.format("Rp10.506", "KANAL")}]
           and muatan("/gagal") == [{"content": LUNAS.format("Rp10.506", "KANAL")}],
           (out, rs, muatan("/slack"), muatan("/gagal")))
+
+    if NEXT:  # after() jalan begitu klien putus; thread pekerja Python tidak bergantung pada klien
+        try:
+            # Pemicu tertunda jalan saat COMMIT: event sudah dicatat, tetapi belum terlihat koneksi lain.
+            testdb.execute("CREATE FUNCTION tahan_commit() RETURNS trigger LANGUAGE plpgsql AS "
+                           "$$ BEGIN PERFORM pg_sleep(2); RETURN NULL; END $$")
+            testdb.execute("CREATE CONSTRAINT TRIGGER tahan_commit AFTER INSERT ON api_events "
+                           "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION tahan_commit()")
+            klien = http.client.HTTPConnection("127.0.0.1", PORT)
+            body = isi_event(10607)
+            klien.request("POST", EV, body.encode(), signed(EV, body))
+            ditahan = tunggu(lambda: testdb.query("SELECT 1 FROM pg_stat_activity WHERE wait_event='PgSleep'"))
+            klien.close()
+            ditahan = ditahan and not testdb.query("SELECT 1 FROM webhook_deliveries WHERE invoice_id='inv_putus'")
+            rs, hs = terkirim("/ok-semua", "inv_putus")
+
+            def chat():  # Discord m_wh sudah dialihkan ke /gagal di atas
+                return [h for h in penerima.hits("/gagal")
+                        if json.loads(h["body"]) == {"content": LUNAS.format("Rp10.607", "PUTUS")}]
+            tunggu(chat)
+            check("klien putus sebelum commit", ditahan and len(rs) == len(hs) == 1 and len(chat()) == 1
+                  and chat()[0]["headers"].get("user-agent") == "QRISTrack-Webhooks/1", (ditahan, rs, hs, chat()))
+        finally:
+            testdb.execute("DROP FUNCTION IF EXISTS tahan_commit CASCADE")
 
     # ---------- C. coba ulang ----------
     pool = ThreadPoolExecutor(1)
