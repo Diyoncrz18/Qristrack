@@ -241,6 +241,11 @@ def run_forever() -> None:
                 maintenance.run_maintenance()
         except Exception as e:
             _log_error(e)
+            # SQLite: transaksi yang tertinggal (mis. "database is locked") menggagalkan semua putaran
+            # berikutnya. Bukan db.conn(): saat Postgres mati ia melempar lagi dan thread pekerja mati.
+            c = getattr(db._local, "conn", None)
+            if c is not None:
+                c.rollback()
         finally:
             db.release()  # tiap putaran mengembalikan koneksinya ke pool
         _stop.wait(2)

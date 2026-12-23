@@ -347,6 +347,23 @@ services.device_online = real_online
 check("status HP: perubahan yang sudah dicatat pihak lain tidak dicatat lagi",
       C.execute("SELECT COUNT(*) v FROM api_events WHERE type='device.offline'").fetchone()["v"] == 0)
 
+C.execute("UPDATE devices SET online_state=1 WHERE id='d_off'")
+C.commit()
+
+
+def berkontak_lagi(r):
+    C.execute("UPDATE devices SET last_seen_at=? WHERE id='d_off'", (db.now_ms(),))
+    C.commit()
+    return False
+
+
+services.device_online = berkontak_lagi
+services.refresh_device_states("m3")
+services.device_online = real_online
+check("status HP: HP yang berkontak setelah dibaca tidak tercatat offline",
+      C.execute("SELECT COUNT(*) v FROM api_events WHERE type='device.offline'").fetchone()["v"] == 0
+      and C.execute("SELECT online_state v FROM devices WHERE id='d_off'").fetchone()["v"] == 1)
+
 # ---- webhooks: log galat dan worker ----
 webhooks._seen_errors.clear()
 buf = io.StringIO()
@@ -403,6 +420,19 @@ with redirect_stdout(buf):
     webhooks.run_forever()
 webhooks._tick = real_tick
 check("run_forever: galat dicatat sekali dan loop lanjut", buf.getvalue().count("tick rusak") == 1)
+
+
+def macet():  # seperti "database is locked": galat saat transaksi masih terbuka
+    db.conn().execute("UPDATE merchants SET name=name")
+    raise RuntimeError("database is locked")
+
+
+webhooks._tick = macet
+webhooks._stop = FakeStop(1)
+with redirect_stdout(io.StringIO()):
+    webhooks.run_forever()
+webhooks._tick = real_tick
+check("run_forever: galat tidak meninggalkan transaksi terbuka", not db.conn().in_transaction)
 
 webhooks._stop = real_stop
 add_delivery("r2")
