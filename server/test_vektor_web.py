@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import sys
+import time
 from urllib.parse import parse_qs
 
 import amount_parser as ap
@@ -252,10 +253,53 @@ def ip_blokir():
     return out
 
 
+KUNCI = [
+    "whsec_dW5pdA==", "whsec_a", "whsec_dW5pdA", "whsec_dW5p dA==", "whsec_ab-_cd==", "whsec_\u00e9", "whsec_",
+    "polos", "",
+]
+
+# (payload, secrets)
+KIRIMAN = [
+    ('{"id": "evt_1", "type": "payment.paid"}', ["whsec_dW5pdA=="]),
+    ('{"id": "evt_2"}', ["whsec_dW5pdA==", "polos"]),
+    ('{"id": "evt_3"}', [""]),
+    ('{"id": "evt_4", "catatan": "\U0001f4b0 lunas"}', ["whsec_dW5pdA=="]),
+    ("bukan json", ["whsec_dW5pdA=="]),
+    ('{"type": "tanpa id"}', ["whsec_dW5pdA=="]),
+    ('[{"id": "evt_7"}]', ["whsec_dW5pdA=="]),
+]
+
+
+def kunci():
+    return [{"secret": s, "hex": webhooks._signing_key(s).hex()} for s in KUNCI]
+
+
+def kiriman():
+    """Header yang disusun _deliver, ditangkap tanpa jaringan dan tanpa database."""
+    ts, dikirim, out = 1766102400, [], []
+
+    def tangkap(req, timeout):
+        dikirim.append(req)
+        raise OSError("tidak dikirim")
+
+    lama = webhooks.open_no_redirect, webhooks._url_blocked, webhooks._secrets_for, time.time
+    try:
+        webhooks.open_no_redirect, webhooks._url_blocked, time.time = tangkap, lambda url: "", lambda: ts
+        for i, (payload, secrets) in enumerate(KIRIMAN):
+            webhooks._secrets_for = lambda row, s=secrets: s
+            webhooks._deliver({"id": f"whd_{i}", "url": "https://contoh.test/", "payload": payload})
+            out.append({"id": f"whd_{i}", "payload": payload, "secrets": secrets, "ts": str(ts),
+                        "header": {k.lower(): v for k, v in dikirim[-1].header_items()}})
+    finally:
+        webhooks.open_no_redirect, webhooks._url_blocked, webhooks._secrets_for, time.time = lama
+    return out
+
+
 def bangun():
     return {"teks_int": teks_int(), "nilai_json": nilai_json(), "pola_bawaan": pola_bawaan(), "ekstrak": ekstrak(),
             "dinamis": dinamis(), "sampel": sampel(), "b64": b64(), "dumps": dumps(), "qs": qs(), "ip": ip(),
-            "ssrf": ssrf(), "ip_blokir": ip_blokir()}
+            "ssrf": ssrf(), "ip_blokir": ip_blokir(),
+            "kunci": kunci(), "kiriman": kiriman()}
 
 
 def serialkan(d):

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import vektor from "./vektor-python.json";
 import { jsonBody } from "./body";
-import { cpLen, cpSlice, ndDigits, pyB64UrlDecode, pyB64UrlEncode, pyDumps, pyInt, pyStr, pyStrip, pyTruthy } from "./py";
+import { cpLen, cpSlice, ndDigits, pyB64Decode, pyB64UrlDecode, pyB64UrlEncode, pyDumps, pyInt, pyStr, pyStrip, pyTruthy } from "./py";
 
 describe("pyInt", () => {
   it.each(vektor.teks_int.map((v, i) => ({ ...v, i })))("vektor Python #$i", ({ s, hasil }) => {
@@ -56,6 +56,15 @@ describe("base64 gaya Python", () => {
   it("encode memakai padding", () => {
     expect(pyB64UrlEncode(new TextEncoder().encode("1766102400000|inv_1"))).toBe(vektor.b64.at(-1)!.s);
     expect(pyB64UrlEncode(new Uint8Array([0xfb, 0xff, 0xbf]))).toBe("-_-_");
+  });
+});
+
+describe("pyB64Decode", () => {
+  it("membuang '-' dan '_', menolak non-ASCII dan padding kurang", () => {
+    expect(pyB64Decode("dW-_5pdA==")).toEqual(new TextEncoder().encode("unit"));
+    expect(pyB64Decode("+/+/")).toEqual(new Uint8Array([0xfb, 0xff, 0xbf]));
+    expect(pyB64Decode("dW5pdA\u00e9==")).toBeNull();
+    expect(pyB64Decode("dW5pdA")).toBeNull();
   });
 });
 

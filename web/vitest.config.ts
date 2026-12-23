@@ -25,6 +25,8 @@ export default defineConfig({
         "lib/client-ip.ts": penuh,
         "lib/qris.ts": penuh,
         "lib/outbound.ts": penuh,
+        "lib/webhook.ts": penuh,
+        "lib/notify.ts": penuh,
         "lib/services/time.ts": penuh,
       },
     },
