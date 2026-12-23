@@ -1,5 +1,6 @@
 // POST keluar dengan penjaga SSRF, port _url_blocked dan pengiriman _deliver (server/webhooks.py).
-import { lookup } from "node:dns";
+import { lookup, type LookupAddress, type LookupAllOptions } from "node:dns";
+import { Resolver } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
@@ -52,12 +53,22 @@ export function urlBlocked(url: string, env: Record<string, string | undefined> 
   return !loopback && isIP(host) && ipBlocked(host) ? PRIVAT : "";
 }
 
+// Bukan dns.lookup: ia antre di thread pool libuv (kira-kira dua sekaligus), batas waktu sudah jalan selama antre, dan
+// pencarian yang antre tidak batal, jadi DNS mati satu merchant menahan merchant lain. Loopback tetap butuh berkas hosts.
+const cari = ((host: string, opsi: LookupAllOptions, cb: (e: Error | null, a: LookupAddress[]) => void) => {
+  if (LOOPBACK.includes(host)) return lookup(host, opsi, cb);
+  const r = new Resolver({ timeout: 2000, tries: 2 });
+  void Promise.allSettled([r.resolve4(host), r.resolve6(host)]).then((hasil) =>
+    cb(null, hasil.flatMap((h, i) => (h.status === "fulfilled" ? h.value.map((address) => ({ address, family: i ? 6 : 4 })) : []))),
+  );
+}) as unknown as typeof lookup;
+
 export function postOut(
   url: string,
   body: string,
   headers: Record<string, string>,
   timeoutMs: number,
-  resolve: typeof lookup = lookup,
+  resolve: typeof lookup = cari,
 ): Promise<OutResult> {
   const tolak = urlBlocked(url);
   if (tolak) return Promise.resolve({ kind: "blocked", status: 0, error: tolak });

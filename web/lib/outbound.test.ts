@@ -1,4 +1,5 @@
 import { lookup } from "node:dns";
+import { Resolver } from "node:dns/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,5 +112,41 @@ describe("postOut memeriksa alamat hasil DNS", () => {
     const resolve = resolveTo("198.18.0.7");
     expect(await kirim(resolve, 300)).toMatchObject({ kind: "network", status: 0 });
     expect(resolve).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("postOut: DNS bawaan lewat Resolver", () => {
+  const spy4 = vi.spyOn(Resolver.prototype, "resolve4");
+  const spy6 = vi.spyOn(Resolver.prototype, "resolve6");
+  afterAll(() => vi.restoreAllMocks());
+  const jawab = (spy: typeof spy4 | typeof spy6, ...alamat: string[]) =>
+    spy.mockReset().mockImplementation((async () => {
+      if (!alamat.length) throw new Error("ENODATA");
+      return alamat;
+    }) as never);
+  const kirim = () => postOut("https://contoh.invalid/", "{}", {}, 300);
+  const privat = { kind: "blocked", status: 0, error: "alamat privat ditolak" };
+
+  it("alamat privat dari Resolver ditolak", async () => {
+    jawab(spy4, "10.0.0.5");
+    jawab(spy6);
+    expect(await kirim()).toEqual(privat);
+    expect(spy4).toHaveBeenCalledWith("contoh.invalid");
+  });
+  it("hanya AAAA yang gagal: tetap dihubungi", async () => {
+    jawab(spy4, "198.18.0.7");
+    jawab(spy6);
+    expect(await kirim()).toMatchObject({ kind: "network" });
+  });
+  it("alamat privat hanya di AAAA: ditolak", async () => {
+    jawab(spy4, "8.8.8.8");
+    jawab(spy6, "fc00::1");
+    expect(await kirim()).toEqual(privat);
+  });
+  it("keduanya gagal: DNS gagal", async () => {
+    jawab(spy4);
+    jawab(spy6);
+    expect(await kirim()).toEqual({ kind: "blocked", status: 0, error: "DNS gagal" });
+    expect(spy4).toHaveBeenCalledWith("contoh.invalid");
   });
 });
