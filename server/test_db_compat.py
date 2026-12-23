@@ -411,8 +411,8 @@ else:
         check("kunci: merchant lain tidak tertahan", not tertahan and bool(selesai))
 
         # Webhook worker tidak boleh menahan transaksi terbuka selama HTTP keluar.
-        # Proses kedua dimatikan: tiap proses punya worker sendiri dan baris pending
-        # belum di-claim, jadi dua worker bisa mengirim baris yang sama.
+        # Proses kedua dimatikan: pekerjanya tetap berputar tiap 2 detik dengan transaksi
+        # sendiri, yang bisa tertangkap idle_tx() di bawah dan menggagalkannya secara palsu.
         procs[1].terminate()
         procs[1].wait(timeout=10)
         import http.server

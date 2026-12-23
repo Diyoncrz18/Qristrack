@@ -708,7 +708,7 @@ try:
     # ---------- H. status tagihan dan antrean webhook satu transaksi ----------
     if NEXT:  # Python meng-commit status lebih dulu, baru mencatat event
         for iid, payable, ref in (("inv_gagal", 60001, "GAGAL"), ("inv_gagal_api", 60002, "GAGAL-API"),
-                                  ("inv_rollback", 60003, "ROLLBACK")):
+                                  ("inv_rollback", 60003, "ROLLBACK"), ("inv_gagal_lunas", 60004, "GAGAL-LUNAS")):
             testdb.execute(
                 "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable, reference_id, status, "
                 "created_at, expires_at) VALUES (?,'m_wh',?,1,?,?,'pending',?,?)",
@@ -724,6 +724,10 @@ try:
         def event_hp(nominal):
             return testdb.query("SELECT outcome FROM events WHERE id=?", (f"m_wh:ev-{nominal}",))
 
+        def tandai_lunas():
+            jalur = "/v1/listener/invoices/inv_gagal_lunas/mark-paid"
+            return req("POST", jalur, b"", signed(jalur, "", device="d_m_wh"))[0]
+
         try:
             testdb.execute("ALTER TABLE api_events RENAME TO api_events_x")
             gagal = kirim_event("d_m_wh", 60001)
@@ -731,6 +735,8 @@ try:
             gagal_api = req("POST", "/api/v2/invoices/inv_gagal_api/cancel", b"",
                             {"X-API-Key": "qris_webhook_m_wh"})[0]
             sisa_api = status("inv_gagal_api")
+            gagal_lunas = tandai_lunas()
+            sisa_lunas = status("inv_gagal_lunas")
         finally:
             testdb.execute("ALTER TABLE api_events_x RENAME TO api_events")
         out = kirim_event("d_m_wh", 60001)
@@ -744,6 +750,12 @@ try:
               gagal_api == 500 and sisa_api == "pending" and s == 200
               and len(tercatat("inv_gagal_api", "payment.cancelled")) == len(rs) == len(hs) == 1,
               (gagal_api, sisa_api, s, j, rs, hs))
+        s = tandai_lunas()
+        rs, hs = terkirim("/ok-semua", "inv_gagal_lunas")
+        check("gagal mencatat event: tandai lunas tetap bisa diulang",
+              gagal_lunas == 500 and sisa_lunas == "pending" and s == 200
+              and len(tercatat("inv_gagal_lunas")) == len(rs) == len(hs) == 1,
+              (gagal_lunas, sisa_lunas, s, rs, hs))
 
         def kiriman():
             return testdb.query("SELECT id FROM webhook_deliveries WHERE invoice_id='inv_rollback'")

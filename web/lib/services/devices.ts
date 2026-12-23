@@ -1,4 +1,5 @@
 import { nowMs, withDb, type Tx } from "../db";
+import { logError } from "./dispatch";
 import { recordEvent } from "./events";
 
 // Salinan persis server/services.py:26-31.
@@ -74,7 +75,10 @@ export async function refreshAllDeviceStates(): Promise<void> {
   const rows = await withDb((tx) => tx<{ merchant_id: string }[]>`SELECT DISTINCT merchant_id FROM devices WHERE revoked=0`);
   const galat: unknown[] = [];
   for (const { merchant_id } of rows) {
-    await withDb((tx) => refreshDeviceStates(tx, merchant_id)).catch((e) => galat.push(e));
+    await withDb((tx) => refreshDeviceStates(tx, merchant_id)).catch((e) => {
+      logError(`sapuan HP merchant ${merchant_id}`, e);
+      galat.push(e);
+    });
   }
   if (galat.length) throw galat[0];
 }

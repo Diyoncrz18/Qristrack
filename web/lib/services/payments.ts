@@ -34,7 +34,7 @@ async function matchInvoice(tx: Tx, merchantId: string, amount: number, eventId:
   return [late ? "paid_late" : "paid", row.id];
 }
 
-// Port server/services.py:465-545. Beda dari Python (Keputusan 4): event dicatat di transaksi yang sama
+// Port server/services.py:465-545. Beda dari Python (Keputusan 4 fase 4): event dicatat di transaksi yang sama
 // dengan status tagihan. Bila terpisah dan langkah kedua gagal, kirim ulang HP dijawab hasil tersimpan
 // dan webhook payment.paid tidak pernah ada.
 export async function processEvent(device: DeviceRow, ev: { [k: string]: PyJson }): Promise<EventResult> {

@@ -182,7 +182,7 @@ export async function expireInvoices(merchantId: string): Promise<void> {
   }
 }
 
-// Port server/services.py:412-430 (event_id selalu NULL di jalur listener).
+// Port server/services.py:412-430 (event_id selalu NULL di jalur listener). Satu transaksi, beda dari Python (Keputusan 4 fase 4).
 export function markInvoicePaid(merchantId: string, invoiceId: string): Promise<boolean> {
   return withDb(async (tx) => {
     const [row] = await tx<InvoiceRow[]>`UPDATE invoices SET status='paid', paid_event_id=NULL, paid_at=${nowMs()}
@@ -194,7 +194,7 @@ export function markInvoicePaid(merchantId: string, invoiceId: string): Promise<
   });
 }
 
-// Port server/services.py:169-179.
+// Port server/services.py:169-179. Satu transaksi, beda dari Python (Keputusan 4 fase 4).
 export function cancelInvoice(merchantId: string, invoiceId: string): Promise<boolean> {
   return withDb(async (tx) => {
     const [row] = await tx<InvoiceRow[]>`UPDATE invoices SET status='cancelled'
@@ -206,7 +206,7 @@ export function cancelInvoice(merchantId: string, invoiceId: string): Promise<bo
   });
 }
 
-// Port server/services.py:203-224.
+// Port server/services.py:203-224. Satu transaksi, beda dari Python (Keputusan 4 fase 4).
 export async function simulateInvoice(
   merchantId: string,
   invoiceId: string,

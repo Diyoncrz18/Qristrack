@@ -14,7 +14,7 @@ npm --prefix web install
 
 Butuh Postgres uji. `TEST_DATABASE_URL` hanya diisi di sesi terminal, jangan ditulis ke berkas atau di-commit.
 
-**Periksa dulu cluster mana yang menjawab.** Tes unit dan suite kontrak menghapus skema (`DROP SCHEMA`), dan port yang sama bisa dipakai cluster proyek lain. Jalankan tes hanya bila perintah kedua di bawah mencetak folder data cluster uji Anda.
+**Periksa dulu cluster mana yang menjawab.** Suite kontrak menghapus skema (`DROP SCHEMA`), dan port yang sama bisa dipakai cluster proyek lain. Jalankan tes hanya bila perintah kedua di bawah mencetak folder data cluster uji Anda.
 
 ```powershell
 $env:TEST_DATABASE_URL = "<url cluster uji>"
@@ -37,6 +37,8 @@ Hasilnya build standalone di `web/.next/standalone/`.
 
 Jalankan dari `server/`. Port uji: 8788 (`test_contract_dasar.py`), 8789 (`test_contract_listener.py`), 8790 (`test_contract_bayar.py`), 8798 (`test_api_v2.py`), 8800 (`test_contract_api.py`), dan 8801 (`test_contract_webhook.py`). Jangan memakai 8791 (server produksi) atau 8795 (pratinjau): kedua port itu milik layanan nyata, dan suite menjalankan server uji yang menulis data.
 
+Suite dengan `TEST_DATABASE_URL` menghapus skema: periksa dulu cluster yang menjawab, lihat peringatan di [Tes unit](#tes-unit).
+
 ```powershell
 cd server
 # server Python, SQLite
@@ -50,7 +52,7 @@ $env:QT_SERVER_CMD = "node .next/standalone/server.js"; $env:QT_SERVER_CWD = "..
 Remove-Item Env:QT_SERVER_CMD, Env:QT_SERVER_CWD, Env:TEST_DATABASE_URL
 ```
 
-`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92, API merchant 85 (`test_contract_api.py`), API v2 40 (`test_api_v2.py`), webhook 58 di Python dan 68 di Next.js (`test_contract_webhook.py`; selisihnya pemeriksaan khusus Next.js).
+`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92, API merchant 85 (`test_contract_api.py`), API v2 40 (`test_api_v2.py`), webhook 58 di Python dan 69 di Next.js (`test_contract_webhook.py`; selisihnya pemeriksaan khusus Next.js).
 
 Ganti `test_contract_dasar.py` dengan `test_contract_listener.py`, `test_contract_bayar.py`, `test_contract_api.py`, `test_contract_webhook.py`, atau `test_api_v2.py` untuk suite lain. Semua suite Next.js sekaligus: `python scripts/run_suites.py --mode nextjs` (dari akar repo, setelah build, dengan `TEST_DATABASE_URL`). Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.` (`test_api_v2.py`: `Semua N pemeriksaan API v2 lolos.`).
 
@@ -93,7 +95,7 @@ Yang pindah:
 
 - Percobaan pertama webhook dan notifikasi (Telegram, Discord, Slack), dikirim di `after()` setelah event dicatat.
 - `GET /api/internal/cron`: coba ulang webhook, sapuan HP offline, dan retensi. Jadwalnya tiap menit di `web/vercel.json`.
-- Penjaga SSRF: aturan dan teks alasannya sama dengan Python, tetapi alamat diperiksa di dalam `lookup` koneksi, jadi yang diperiksa sama dengan yang dihubungi. Redirect tidak diikuti.
+- Penjaga SSRF: aturan dan teks alasannya sama dengan Python, kecuali yang dicatat di bawah. Alamat diperiksa di dalam `lookup` koneksi, jadi yang diperiksa sama dengan yang dihubungi. Redirect tidak diikuti.
 
 Tombol tes notifikasi, tes webhook, dan "Kirim ulang" adalah form dasbor dan menyusul di fase 5. Keputusan lengkapnya di [rencana fase 4](../docs/superpowers/plans/2026-12-24-migrasi-nextjs-fase-4.md).
 
@@ -114,14 +116,20 @@ Pengirim menyewa baris dengan memajukan `next_retry_at` 120 detik, lalu mengirim
 | Kejadian | Yang terjadi |
 |---|---|
 | `after()` dan cron, atau dua cron, berebut baris | `FOR UPDATE SKIP LOCKED`: satu menang, yang lain melewati |
-| Pekerja Python dan Next.js berebut baris | `UPDATE` bersyarat Python mengenai 0 baris, jadi dilewati |
+| Pekerja Python dan Next.js berebut baris | Next.js menang: `UPDATE` bersyarat Python mengenai 0 baris. Python menang: `next_retry_at` sudah maju, jadi Next.js melewati baris itu |
 | `after()` tidak jalan | Baris tetap `pending`; cron mengirimnya |
 | Proses mati saat mengirim | Sewa habis, cron mengirim ulang |
 | `next_retry_at` diubah saat kiriman berjalan ("Kirim ulang") | Hasil kiriman lama tidak menimpa |
 | Transaksi event batal | `after()` tidak menemukan event, tidak mengirim |
 | Dua server menyapu HP offline | `UPDATE devices` bersyarat: hanya satu yang mencatat event |
 
-Jaminan webhook adalah minimal sekali. Dobel masih mungkin bila penerima sudah menjawab 200 tetapi hasilnya tidak tercatat (proses mati atau database gagal): baris dikirim lagi setelah sewa 120 detik, dengan `webhook-id` yang sama, jadi penerima bisa mengabaikannya. Python sama. Notifikasi chat hanya dikirim sekali oleh server yang mencatat event, tanpa coba ulang.
+Jaminan webhook adalah minimal sekali. Dobel masih mungkin bila penerima sudah menjawab 200 tetapi hasilnya tidak tercatat (proses mati atau database gagal): baris dikirim lagi setelah sewa 120 detik, dengan `webhook-id` yang sama, jadi penerima bisa mengabaikannya. Python sama. Notifikasi chat dikirim paling banyak sekali oleh server yang mencatat event, tanpa coba ulang.
+
+Selama kedua server berbagi database:
+
+- Jam kedua mesin harus sinkron. Bila selisihnya lebih dari sewa 120 detik, kiriman bisa dobel.
+- Kembali ke server Python versi sebelum fase 4 selagi Next.js memakai `qris` memunculkan dobel lagi. Rollback harus memakai kode fase 4, atau Next.js dimatikan dulu.
+- Server mana pun bisa mengambil kiriman mana pun, jadi URL yang hanya bisa dijangkau dari PC bisa gagal satu percobaan dari Vercel.
 
 ### Env
 
@@ -152,6 +160,7 @@ Retensi jalan sendiri bila cron dipanggil pada menit 0. Untuk menjalankannya saa
 - Status tagihan di-commit bersama event dan antrean webhooknya. Python meng-commit status lebih dulu. Jawaban HTTP sama.
 - Percobaan ulang pertama datang 60 sampai 120 detik setelah gagal (cron per menit), bukan 60 sampai 62 detik.
 - Batas 15 detik dihitung total, termasuk DNS dan TLS; Python menghitungnya per operasi soket.
+- Nama host (selain loopback) dicari langsung ke server DNS (A dan AAAA), tanpa berkas hosts dan tanpa sufiks pencarian; Python memakai resolver sistem. Dengan resolver sistem di Node (`dns.lookup`), DNS mati milik satu merchant menahan kiriman merchant lain.
 - Event yang tercatat selama `GET /api/v2/events?wait=30` baru dikirim setelah respons selesai, atau oleh cron.
 - Kiriman satu kelompok (paling banyak 20) berjalan bersamaan, jadi urutan tiba tidak dijamin.
 - Batas 20 itu tidak berlaku lintas event: tiap event memulai percobaan pertamanya sendiri. Banyak tagihan yang kedaluwarsa bersamaan bisa membuka banyak koneksi ke satu penerima, sedangkan Python mengirim satu per satu.
