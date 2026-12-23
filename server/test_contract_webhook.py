@@ -578,6 +578,7 @@ try:
             s, b = req("GET", "/api/internal/cron", headers={"Authorization": "Bearer rahasia-cron-uji"})
         finally:
             testdb.execute("DROP FUNCTION IF EXISTS tolak_hp CASCADE")
+            testdb.execute("UPDATE devices SET online_state=0 WHERE merchant_id='m_hp'")  # pemicu membatalkan sapuan
         r = baris("w_sebagian")
         lain = testdb.query("SELECT online_state FROM devices WHERE id IN ('d_m_lama','d_m_kosong')")
         check("satu pekerjaan gagal: 500, sisanya tetap selesai",
@@ -703,6 +704,74 @@ try:
         finally:
             pekerja.terminate()
             pekerja.wait(10)
+
+    # ---------- H. status tagihan dan antrean webhook satu transaksi ----------
+    if NEXT:  # Python meng-commit status lebih dulu, baru mencatat event
+        for iid, payable, ref in (("inv_gagal", 60001, "GAGAL"), ("inv_gagal_api", 60002, "GAGAL-API"),
+                                  ("inv_rollback", 60003, "ROLLBACK")):
+            testdb.execute(
+                "INSERT INTO invoices (id, merchant_id, amount, unique_code, payable, reference_id, status, "
+                "created_at, expires_at) VALUES (?,'m_wh',?,1,?,?,'pending',?,?)",
+                (iid, payable - 1, payable, ref, ms(), ms() + HOUR))
+
+        def status(inv):
+            return testdb.query("SELECT status FROM invoices WHERE id=?", (inv,))[0]["status"]
+
+        def tercatat(inv, tipe="payment.paid"):
+            semua = testdb.query("SELECT data FROM api_events WHERE merchant_id='m_wh' AND type=?", (tipe,))
+            return [r for r in semua if json.loads(r["data"])["data"]["invoice"]["id"] == inv]
+
+        def event_hp(nominal):
+            return testdb.query("SELECT outcome FROM events WHERE id=?", (f"m_wh:ev-{nominal}",))
+
+        try:
+            testdb.execute("ALTER TABLE api_events RENAME TO api_events_x")
+            gagal = kirim_event("d_m_wh", 60001)
+            sisa = (status("inv_gagal"), event_hp(60001))
+            gagal_api = req("POST", "/api/v2/invoices/inv_gagal_api/cancel", b"",
+                            {"X-API-Key": "qris_webhook_m_wh"})[0]
+            sisa_api = status("inv_gagal_api")
+        finally:
+            testdb.execute("ALTER TABLE api_events_x RENAME TO api_events")
+        out = kirim_event("d_m_wh", 60001)
+        rs, hs = terkirim("/ok-semua", "inv_gagal")
+        check("gagal mencatat event tidak menghilangkan webhook",
+              gagal[0] == 500 and sisa == ("pending", []) and out == (200, ["paid"])
+              and len(tercatat("inv_gagal")) == len(rs) == len(hs) == 1, (gagal, sisa, out, rs, hs))
+        s, j = api("/api/v2/invoices/inv_gagal_api/cancel", "qris_webhook_m_wh")
+        rs, hs = terkirim("/ok-semua", "inv_gagal_api", "payment.cancelled")
+        check("gagal mencatat event: batal lewat API tetap bisa diulang",
+              gagal_api == 500 and sisa_api == "pending" and s == 200
+              and len(tercatat("inv_gagal_api", "payment.cancelled")) == len(rs) == len(hs) == 1,
+              (gagal_api, sisa_api, s, j, rs, hs))
+
+        def kiriman():
+            return testdb.query("SELECT id FROM webhook_deliveries WHERE invoice_id='inv_rollback'")
+
+        def hit():
+            return [h for _, h in penerima.catatan if b"inv_rollback" in h["body"]]
+
+        def chat():  # Discord m_wh dialihkan ke /gagal di bagian B
+            return [p for p in muatan("/gagal") + muatan("/slack")
+                    if LUNAS.format("Rp60.003", "ROLLBACK") in p.values()]
+
+        try:
+            # Pemicu tertunda gagal saat COMMIT, sesudah after() dijadwalkan.
+            testdb.execute("CREATE FUNCTION batalkan_commit() RETURNS trigger LANGUAGE plpgsql AS "
+                           "$$ BEGIN RAISE EXCEPTION 'ditolak pemicu uji'; END $$")
+            testdb.execute("CREATE CONSTRAINT TRIGGER batalkan_commit AFTER INSERT ON api_events "
+                           "DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION batalkan_commit()")
+            gagal = kirim_event("d_m_wh", 60003)
+            time.sleep(6)  # dispatchEvent menyerah sesudah kira-kira 5 detik
+            sisa = (status("inv_rollback"), event_hp(60003), tercatat("inv_rollback"), kiriman(), hit(), chat())
+        finally:
+            testdb.execute("DROP FUNCTION IF EXISTS batalkan_commit CASCADE")
+        out = kirim_event("d_m_wh", 60003)
+        rs, hs = terkirim("/ok-semua", "inv_rollback")
+        tunggu(lambda: len(chat()) >= 2)
+        check("transaksi batal setelah dijadwalkan tidak mengirim",
+              gagal[0] == 500 and sisa == ("pending", [], [], [], [], []) and out == (200, ["paid"])
+              and len(rs) == len(hs) == 1 and len(chat()) == 2, (gagal, sisa, out, rs, hs, chat()))
 
     print(f"Semua {len(PASS)} pemeriksaan lolos.")
 finally:

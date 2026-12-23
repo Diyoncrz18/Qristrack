@@ -34,7 +34,9 @@ async function matchInvoice(tx: Tx, merchantId: string, amount: number, eventId:
   return [late ? "paid_late" : "paid", row.id];
 }
 
-// Port server/services.py:465-545. Satu withDb sampai INSERT (commit Python), lalu recordEvent terpisah.
+// Port server/services.py:465-545. Beda dari Python (Keputusan 4): event dicatat di transaksi yang sama
+// dengan status tagihan. Bila terpisah dan langkah kedua gagal, kirim ulang HP dijawab hasil tersimpan
+// dan webhook payment.paid tidak pernah ada.
 export async function processEvent(device: DeviceRow, ev: { [k: string]: PyJson }): Promise<EventResult> {
   const merchantId = device.merchant_id;
   const clientId = pyStr(pyTruthy(ev.id ?? null) ? ev.id : uuidHex());
@@ -42,14 +44,12 @@ export async function processEvent(device: DeviceRow, ev: { [k: string]: PyJson 
   const fromStored = (r: { outcome: string; amount: number | null }): EventResult =>
     ({ id: clientId, outcome: r.outcome, amount: r.amount });
 
-  type Done = { result: EventResult; invoiceId: string | null; pkg: string; fresh: boolean };
-  let done: Done;
   try {
-    done = await withDb(async (tx): Promise<Done> => {
+    return await withDb(async (tx): Promise<EventResult> => {
       // Serialkan pencocokan per merchant; kunci lepas saat transaksi selesai.
       await tx`SELECT pg_advisory_xact_lock(hashtextextended(${merchantId}, 0))`;
       const existing = await stored(tx, eventId);
-      if (existing) return { result: fromStored(existing), invoiceId: null, pkg: "", fresh: false };
+      if (existing) return fromStored(existing);
       const pkg = pyStr(pyTruthy(ev.pkg ?? null) ? ev.pkg! : "").toWellFormed();
       const combined = ["title", "text", "bigText", "subText", "lines"]
         .map((k) => pyStr(pyTruthy(ev[k] ?? null) ? ev[k] : "")).join(" ");
@@ -72,7 +72,13 @@ export async function processEvent(device: DeviceRow, ev: { [k: string]: PyJson 
           ${strOrNull(ev.text, 2000)}, ${strOrNull(ev.bigText, 2000)}, ${strOrNull(ev.subText, 2000)},
           ${strOrNull(ev.lines, 2000)}, ${pyTruthy(ev.groupSummary ?? null) ? 1 : 0}, ${postedAt}, ${now},
           ${amount}, ${outcome}, ${invoiceId})`;
-      return { result: { id: clientId, outcome, amount }, invoiceId, pkg, fresh: true };
+      if (invoiceId) { // hanya terisi bila paid atau paid_late
+        const [inv] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${invoiceId}`;
+        await recordEvent(tx, merchantId, "payment.paid", true, { invoice: await invoiceJson(tx, inv) }, invoiceId);
+      } else if (outcome === "unmatched") {
+        await recordEvent(tx, merchantId, "payment.unmatched", true, { amount, pkg, event_id: eventId });
+      }
+      return { id: clientId, outcome, amount };
     });
   } catch (e) {
     if ((e as { code?: string } | null)?.code !== "23505") throw e;
@@ -81,16 +87,4 @@ export async function processEvent(device: DeviceRow, ev: { [k: string]: PyJson 
     if (!existing) throw e;
     return fromStored(existing);
   }
-  if (!done.fresh) return done.result;
-  const { result, invoiceId, pkg } = done;
-  if (invoiceId && (result.outcome === "paid" || result.outcome === "paid_late")) {
-    await withDb(async (tx) => {
-      const [inv] = await tx<InvoiceRow[]>`SELECT * FROM invoices WHERE id=${invoiceId}`;
-      await recordEvent(tx, merchantId, "payment.paid", true, { invoice: await invoiceJson(tx, inv) }, invoiceId);
-    });
-  } else if (result.outcome === "unmatched") {
-    await withDb((tx) => recordEvent(tx, merchantId, "payment.unmatched", true,
-      { amount: result.amount, pkg, event_id: eventId }));
-  }
-  return result;
 }
