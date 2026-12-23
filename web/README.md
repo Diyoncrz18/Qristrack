@@ -94,7 +94,7 @@ Perbedaan yang diterima dibanding server Python:
 Yang pindah:
 
 - Percobaan pertama webhook dan notifikasi (Telegram, Discord, Slack), dikirim di `after()` setelah event dicatat.
-- `GET /api/internal/cron`: coba ulang webhook, sapuan HP offline, dan retensi. Jadwalnya tiap menit di `web/vercel.json`.
+- `GET /api/internal/cron`: coba ulang webhook, sapuan HP offline, dan retensi. Jadwalnya belum dipasang; lihat "Menjadwalkan cron" di bawah.
 - Penjaga SSRF: aturan dan teks alasannya sama dengan Python, kecuali yang dicatat di bawah. Alamat diperiksa di dalam `lookup` koneksi, jadi yang diperiksa sama dengan yang dihubungi. Redirect tidak diikuti.
 
 Tombol tes notifikasi, tes webhook, dan "Kirim ulang" adalah form dasbor dan menyusul di fase 5. Keputusan lengkapnya di [rencana fase 4](../docs/superpowers/plans/2026-12-24-migrasi-nextjs-fase-4.md).
@@ -145,9 +145,21 @@ Selama kedua server berbagi database:
 
 Untuk `RETENTION_*`, angka 0 atau negatif mematikan sapuan tabel itu; kosong atau bukan angka memakai bawaan.
 
-### Memanggil cron di luar Vercel
+### Menjadwalkan cron
 
-Di luar Vercel tidak ada yang membaca `web/vercel.json`. Jadwalkan perintah ini tiap menit, dengan `CRON_SECRET` yang sama dengan milik server:
+Route cron harus dipanggil tiap menit. Tanpa jadwal, Next.js tidak mencoba ulang webhook yang gagal dan tidak menghapus data lama, dan HP yang mati bisa tidak tercatat offline.
+
+**Di Vercel**, jadwalnya dipasang di fase 6 dan butuh paket Pro. Paket Hobby hanya mengizinkan cron sekali sehari, dan jadwal yang lebih sering membuat deploy gagal. Isi `web/vercel.json` yang dibuat saat itu:
+
+```json
+{
+  "crons": [{ "path": "/api/internal/cron", "schedule": "* * * * *" }]
+}
+```
+
+Vercel mengirim `CRON_SECRET` dari env proyek sebagai header `Authorization`.
+
+**Di luar Vercel**, jadwalkan perintah ini tiap menit, dengan `CRON_SECRET` yang sama dengan milik server:
 
 ```powershell
 Invoke-RestMethod -Uri "<url server>/api/internal/cron" -Headers @{ Authorization = "Bearer $env:CRON_SECRET" }

@@ -64,7 +64,7 @@ server yang harus dijaga tetap hidup di PC atau VPS.
    Retry (jeda pertama 60 detik, `RETRY_DELAYS` di `server/webhooks.py:28`),
    sapuan HP offline, dan pembersihan data berjalan di satu route
    `/api/internal/cron` yang dipanggil Vercel Cron tiap menit dengan
-   `CRON_SECRET`. Pengambilan baris webhook memakai
+   `CRON_SECRET` (jadwalnya dipasang di fase 6). Pengambilan baris webhook memakai
    `FOR UPDATE SKIP LOCKED` hanya saat memilih, lalu menyewa baris dengan
    memajukan `next_retry_at` 120 detik dan commit; tidak ada kunci yang
    ditahan selama pengiriman. Jadi `after()` dan cron tidak berebut baris.
@@ -104,7 +104,7 @@ bisa di-merge sendiri. Fase 1 sampai 4 sudah punya rencana rinci di `docs/superp
 | 3 | API merchant v1 dan v2: API key dan scope, idempotency, pembatas laju di tabel Postgres `rate_hits`, IP klien tepercaya, tagihan (buat, daftar, detail, batal, simulasi), events long-poll `wait=30`, qris, devices, `openapi.json` | `test_contract_api.py` dan `test_api_v2.py` lolos di Python SQLite, Python Postgres, dan Next.js |
 | 4 | Route cron: retry webhook dengan klaim, sapuan HP offline, retensi; pelindung SSRF webhook; percobaan pertama webhook dan notifikasi di `after()` (dikirim bersama pelindung SSRF) | `test_contract_webhook.py` lolos di Python SQLite, Python Postgres, dan Next.js |
 | 5 | Halaman: masuk, daftar, keluar, CSRF, dasbor (tagihan, QRIS, perangkat, event, pengaturan, webhook, link, parser, analitik, kontak; termasuk tombol tes notifikasi, tes webhook, dan "Kirim ulang"), `/pay/`, `/l/`, `/panduan/`, `/.well-known/qris-listener.json`, `robots.txt`, header keamanan, `/api/docs`, dan berkas `/static/` (keduanya halaman dan aset statis, jadi ikut fase halaman) | `test_e2e` dan `test_superior` lolos penuh |
-| 6 | Peralihan: proyek Vercel, env produksi, uji di URL pratinjau, matikan server Python, alihkan DNS, pantau 7 hari | pembayaran nyata Rp101 tercatat lunas lewat Vercel |
+| 6 | Peralihan: proyek Vercel, env produksi, jadwal cron tiap menit di `web/vercel.json` (butuh paket Pro, isinya di `web/README.md`), uji di URL pratinjau, matikan server Python, alihkan DNS, pantau 7 hari | pembayaran nyata Rp101 tercatat lunas lewat Vercel |
 | 7 | Bersih-bersih: DDL dipindah ke `web/db/`, `server/` dihapus, tes kontrak dipindah | suite kontrak jalan tanpa `server/` |
 
 ## Yang menjadi tanggung jawab pemilik

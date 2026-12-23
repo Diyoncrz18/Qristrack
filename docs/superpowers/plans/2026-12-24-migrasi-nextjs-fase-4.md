@@ -33,7 +33,7 @@
 6. **Suite baru `test_contract_webhook.py` menjadi gerbang fase 4.** Bagian webhook `test_e2e.py` dan `test_superior.py` menyiapkan data lewat dasbor, yang baru pindah di fase 5. Suite baru mengisi DB langsung, seperti keputusan 1 fase 3. Kedua suite lama tetap wajib lolos di Python, dan menjadi gerbang Next.js di fase 5.
 7. **Tombol dasbor ikut fase 5.** Tes notifikasi, tes webhook, dan "Kirim ulang" adalah form dasbor. Fase 4 menyediakan `postOut` dan `deliverDue(ids)` yang akan mereka pakai.
 8. **Retensi berjalan pada menit 0 tiap jam** dari cron yang sama, atau saat dipanggil dengan `?retensi=1`. Backup lokal tidak dipindah (Keputusan 11 spec).
-9. **`web/vercel.json` dibuat sekarang** berisi jadwal `* * * * *` supaya jadwal dan route-nya satu paket. Tidak berpengaruh sampai proyek Vercel ada (fase 6, paket Pro).
+9. **Jadwal cron Vercel dipasang di fase 6.** Diubah pemilik pada 2026-12-24. Semula `web/vercel.json` dibuat di Task 6, karena dikira tidak berpengaruh sampai proyek Vercel ada. Ternyata proyek itu sudah aktif dan men-deploy `main` otomatis, sedangkan paket Hobby hanya mengizinkan cron sekali sehari: jadwal tiap menit membuat deploy gagal. Berkasnya dihapus; isinya ada di `web/README.md`.
 10. **Perbedaan yang diterima** (dicatat di `web/README.md`):
     - Percobaan ulang pertama datang 60 sampai 120 detik setelah gagal (cron per menit), bukan 60 sampai 62 detik.
     - Batas 15 detik dihitung total, termasuk DNS dan TLS; Python menghitungnya per operasi soket.
@@ -293,7 +293,7 @@ FROM due WHERE w.id = due.id RETURNING w.*
 ### Task 6: Route cron
 
 **Files:**
-- Create: `web/lib/cron.ts`, `web/lib/services/retention.ts`, `web/lib/services/retention.test.ts`, `web/app/api/internal/cron/route.ts`, `web/vercel.json`
+- Create: `web/lib/cron.ts`, `web/lib/services/retention.ts`, `web/lib/services/retention.test.ts`, `web/app/api/internal/cron/route.ts` (`web/vercel.json` ditunda ke fase 6, Keputusan 9)
 - Modify: `web/lib/services/devices.ts`, `web/vitest.config.ts` (`lib/cron.ts` dikecualikan, dijaga suite), `server/test_contract_webhook.py`
 
 **Interfaces:**
@@ -308,7 +308,7 @@ FROM due WHERE w.id = due.id RETURNING w.*
   - `cron tertutup`: tanpa header, `Bearer salah`, `Bearer undefined`, `Bearer ` (kosong), dan secret tanpa `Bearer`: 401 `{"code": "unauthorized", ...}`, dan baris jatuh tempo yang disiapkan tetap `attempts 0`. `PUT` 405.
   - `cron tanpa CRON_SECRET`: `testdb.launch` kedua tidak dipakai; cukup jalankan `node .next/standalone/server.js` di port bebas acak dengan env yang sama tanpa `CRON_SECRET`: `Bearer undefined` dan `Bearer ` tetap 401.
 - [ ] **Step 2: Implementasikan `handleCron`.** Bandingkan digest SHA-256 kedua nilai dengan `timingSafeEqual`; `CRON_SECRET` kosong atau tidak ada selalu 401. Lalu tiga pekerjaan lewat `Promise.allSettled`: (a) ulangi `deliverDue()` selama hasilnya `BATCH` dan belum lewat 25 detik (25 + 15 detik kelompok terakhir + 15 detik `after()` untuk notifikasi HP offline masih di bawah `maxDuration` 60); (b) `refreshAllDeviceStates()`; (c) `sweepRetention()` bila menit UTC 0 atau ada `retensi=1`. Semua berhasil: 200 `{"ok": true, "webhook": n, "retensi": {...} | null}`. Ada yang gagal: `logError` per pekerjaan dan 500 `{"code": "cron_failed", "message": "<nama pekerjaan>"}`, supaya terlihat di log Vercel; pekerjaan lain tetap selesai.
-- [ ] **Step 3: `web/vercel.json`**: `{"crons": [{"path": "/api/internal/cron", "schedule": "* * * * *"}]}`.
+- [ ] **Step 3: Dibatalkan.** Semula membuat `web/vercel.json`; dipindah ke fase 6 (Keputusan 9).
 - [ ] **Step 4: Tambah pemeriksaan campuran** di akhir bagian G, hanya bila `NEXT`: `server Python dan Next.js berbagi database`: jalankan subproses `python -c "import webhooks; webhooks.run_forever()"` dengan env suite; sisipkan 60 baris ke `/lambat`, kirim 20 event HP yang melunasi 20 tagihan, dan panggil 3 `cron()` paralel; dalam 40 detik semua 60 baris dan 20 `payment.paid` `delivered`, tiap `webhook-id` tepat satu hit per endpoint; hentikan subproses di `finally`.
 - [ ] **Step 5: Jalankan** typecheck, `test:coverage`, build, lalu suite webhook terhadap Next.js tiga kali berturut-turut. Expected: `Semua N pemeriksaan lolos.` ketiganya. Lalu suite yang sama di Python SQLite dan Postgres.
 - [ ] **Step 6: Commit.** `git commit -m "feat(web): route cron untuk coba ulang webhook, HP offline, dan retensi"`.
