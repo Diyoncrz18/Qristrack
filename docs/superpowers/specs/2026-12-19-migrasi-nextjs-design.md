@@ -30,9 +30,11 @@ server yang harus dijaga tetap hidup di PC atau VPS.
    tabel yang sudah ada di skema `qris` (`server/schema_pg.sql`). Tidak ada
    migrasi data. Pemilik DDL tetap `server/db.py` sampai fase 7; Next.js
    tidak pernah menjalankan DDL.
-3. **Hanya satu server aktif per skema.** Pekerja webhook Python tidak punya
-   langkah klaim, jadi server Python dan Next.js tidak boleh hidup bersamaan
-   di skema produksi. Pengembangan memakai skema uji `test_<suite>`.
+3. **Berbagi skema butuh klaim di kedua server.** Sejak fase 4 pekerja
+   webhook Python mengklaim baris sebelum mengirim. Next.js baru boleh memakai
+   skema produksi setelah server Python live dijalankan ulang dengan kode itu;
+   sebelum itu webhook bisa dobel. Pengembangan memakai skema uji
+   `test_<suite>`.
 4. **Rollback = kembalikan DNS.** Karena database sama, peralihan balik cukup
    dengan menyalakan server Python lagi dan mengarahkan domain kembali.
 5. **Autentikasi buatan sendiri dipertahankan.** Tabel `sessions`, hash
@@ -63,7 +65,9 @@ server yang harus dijaga tetap hidup di PC atau VPS.
    sapuan HP offline, dan pembersihan data berjalan di satu route
    `/api/internal/cron` yang dipanggil Vercel Cron tiap menit dengan
    `CRON_SECRET`. Pengambilan baris webhook memakai
-   `FOR UPDATE SKIP LOCKED` supaya `after()` dan cron tidak mengirim dobel.
+   `FOR UPDATE SKIP LOCKED` hanya saat memilih, lalu menyewa baris dengan
+   memajukan `next_retry_at` 120 detik dan commit; tidak ada kunci yang
+   ditahan selama pengiriman. Jadi `after()` dan cron tidak berebut baris.
 10. **State di memori dipindah ke Postgres.** Pembatas laju (`_rate_hits`) dan
     percobaan login (`_login_attempts`) di `server/http_app.py` hidup di memori
     proses; di serverless itu tidak bekerja. Diganti tabel baru yang
@@ -91,15 +95,15 @@ server yang harus dijaga tetap hidup di PC atau VPS.
 ## Peta fase
 
 Setiap fase berakhir dengan suite kontrak yang lolos di kedua server dan
-bisa di-merge sendiri. Fase 1, 2, dan 3 sudah punya rencana rinci di `docs/superpowers/plans/`.
+bisa di-merge sendiri. Fase 1 sampai 4 sudah punya rencana rinci di `docs/superpowers/plans/`.
 
 | Fase | Isi | Pagar selesai |
 |---|---|---|
 | 1 | Fondasi: sakelar `QT_SERVER_CMD`, kerangka `web/`, modul DB, galat, `/healthz`, metode 405/OPTIONS, autentikasi HMAC perangkat, heartbeat HP | `test_contract_dasar.py` dan `test_contract_listener.py` lolos di kedua server |
 | 2 | Jalur pembayaran HP: pair, events (parser DANA ketat `server/amount_parser.py`, pencocokan tagihan, tandai lunas), check, tagihan listener, `record_event` dan antre webhook | `test_contract_bayar.py` lolos di Python SQLite, Python Postgres, dan Next.js |
 | 3 | API merchant v1 dan v2: API key dan scope, idempotency, pembatas laju di tabel Postgres `rate_hits`, IP klien tepercaya, tagihan (buat, daftar, detail, batal, simulasi), events long-poll `wait=30`, qris, devices, `openapi.json` | `test_contract_api.py` dan `test_api_v2.py` lolos di Python SQLite, Python Postgres, dan Next.js |
-| 4 | Route cron: retry webhook dengan klaim, sapuan HP offline, retensi; pelindung SSRF webhook; percobaan pertama webhook dan notifikasi di `after()` (dikirim bersama pelindung SSRF) | bagian webhook `test_e2e` dan `test_superior` lolos |
-| 5 | Halaman: masuk, daftar, keluar, CSRF, dasbor (tagihan, QRIS, perangkat, event, pengaturan, webhook, link, parser, analitik, kontak), `/pay/`, `/l/`, `/panduan/`, `/.well-known/qris-listener.json`, `robots.txt`, header keamanan, `/api/docs`, dan berkas `/static/` (keduanya halaman dan aset statis, jadi ikut fase halaman) | `test_e2e` dan `test_superior` lolos penuh |
+| 4 | Route cron: retry webhook dengan klaim, sapuan HP offline, retensi; pelindung SSRF webhook; percobaan pertama webhook dan notifikasi di `after()` (dikirim bersama pelindung SSRF) | `test_contract_webhook.py` lolos di Python SQLite, Python Postgres, dan Next.js |
+| 5 | Halaman: masuk, daftar, keluar, CSRF, dasbor (tagihan, QRIS, perangkat, event, pengaturan, webhook, link, parser, analitik, kontak; termasuk tombol tes notifikasi, tes webhook, dan "Kirim ulang"), `/pay/`, `/l/`, `/panduan/`, `/.well-known/qris-listener.json`, `robots.txt`, header keamanan, `/api/docs`, dan berkas `/static/` (keduanya halaman dan aset statis, jadi ikut fase halaman) | `test_e2e` dan `test_superior` lolos penuh |
 | 6 | Peralihan: proyek Vercel, env produksi, uji di URL pratinjau, matikan server Python, alihkan DNS, pantau 7 hari | pembayaran nyata Rp101 tercatat lunas lewat Vercel |
 | 7 | Bersih-bersih: DDL dipindah ke `web/db/`, `server/` dihapus, tes kontrak dipindah | suite kontrak jalan tanpa `server/` |
 

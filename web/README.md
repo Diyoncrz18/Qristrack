@@ -1,6 +1,6 @@
 # web: server Next.js QRISTrack
 
-Folder ini adalah pengganti bertahap server Python (`server/`) dengan Next.js. Fase 1 memindahkan `/healthz`, respons 405/OPTIONS yang seragam, dan heartbeat listener. Fase 2 memindahkan seluruh jalur pembayaran HP (`/v1/listener/*`). Fase 3 memindahkan API merchant (`/api/v1/*` dan `/api/v2/*`). Alasan dan rencananya ada di [spec migrasi](../docs/superpowers/specs/2026-12-19-migrasi-nextjs-design.md). Kontrak HTTP harus identik dengan server Python, yang tetap menjadi sumber kebenaran.
+Folder ini adalah pengganti bertahap server Python (`server/`) dengan Next.js. Fase 1 memindahkan `/healthz`, respons 405/OPTIONS yang seragam, dan heartbeat listener. Fase 2 memindahkan seluruh jalur pembayaran HP (`/v1/listener/*`). Fase 3 memindahkan API merchant (`/api/v1/*` dan `/api/v2/*`). Fase 4 memindahkan pengiriman webhook, notifikasi chat, dan tugas terjadwal. Alasan dan rencananya ada di [spec migrasi](../docs/superpowers/specs/2026-12-19-migrasi-nextjs-design.md). Kontrak HTTP harus identik dengan server Python, yang tetap menjadi sumber kebenaran.
 
 Skema database dibuat oleh `server/db.py` (`db.init()`), bukan oleh Next.js. Next.js tidak pernah menjalankan DDL. Sejak fase 3 ini termasuk tabel `rate_hits`: jalankan server Python (yang memanggil `db.init()`) terhadap skema itu sebelum Next.js melayani permintaan.
 
@@ -14,8 +14,14 @@ npm --prefix web install
 
 Butuh Postgres uji. `TEST_DATABASE_URL` hanya diisi di sesi terminal, jangan ditulis ke berkas atau di-commit.
 
+**Periksa dulu cluster mana yang menjawab.** Tes unit dan suite kontrak menghapus skema (`DROP SCHEMA`), dan port yang sama bisa dipakai cluster proyek lain. Jalankan tes hanya bila perintah kedua di bawah mencetak folder data cluster uji Anda.
+
 ```powershell
 $env:TEST_DATABASE_URL = "<url cluster uji>"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -w -Atc "show data_directory" -d $env:TEST_DATABASE_URL
+```
+
+```powershell
 npm --prefix web test
 ```
 
@@ -29,7 +35,7 @@ Hasilnya build standalone di `web/.next/standalone/`.
 
 ## Suite kontrak terhadap Next.js
 
-Jalankan dari `server/`. Port uji: 8788 (`test_contract_dasar.py`), 8789 (`test_contract_listener.py`), 8790 (`test_contract_bayar.py`), 8798 (`test_api_v2.py`), dan 8800 (`test_contract_api.py`). Jangan memakai 8791 (server produksi) atau 8795 (pratinjau): kedua port itu milik layanan nyata, dan suite menjalankan server uji yang menulis data.
+Jalankan dari `server/`. Port uji: 8788 (`test_contract_dasar.py`), 8789 (`test_contract_listener.py`), 8790 (`test_contract_bayar.py`), 8798 (`test_api_v2.py`), 8800 (`test_contract_api.py`), dan 8801 (`test_contract_webhook.py`). Jangan memakai 8791 (server produksi) atau 8795 (pratinjau): kedua port itu milik layanan nyata, dan suite menjalankan server uji yang menulis data.
 
 ```powershell
 cd server
@@ -44,9 +50,9 @@ $env:QT_SERVER_CMD = "node .next/standalone/server.js"; $env:QT_SERVER_CWD = "..
 Remove-Item Env:QT_SERVER_CMD, Env:QT_SERVER_CWD, Env:TEST_DATABASE_URL
 ```
 
-`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92, API merchant 85 (`test_contract_api.py`), API v2 40 (`test_api_v2.py`).
+`<url cluster uji>` adalah URL Postgres uji lokal. Bila clusternya trust-auth lokal, URL tidak memakai password; jangan pernah menulis URL berpassword ke berkas atau commit. Total pemeriksaan: dasar 13, listener 31, bayar 92, API merchant 85 (`test_contract_api.py`), API v2 40 (`test_api_v2.py`), webhook 58 di Python dan 68 di Next.js (`test_contract_webhook.py`; selisihnya pemeriksaan khusus Next.js).
 
-Ganti `test_contract_dasar.py` dengan `test_contract_listener.py`, `test_contract_bayar.py`, `test_contract_api.py`, atau `test_api_v2.py` untuk suite lain. Semua suite Next.js sekaligus: `python scripts/run_suites.py --mode nextjs` (dari akar repo, setelah build, dengan `TEST_DATABASE_URL`). Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.` (`test_api_v2.py`: `Semua N pemeriksaan API v2 lolos.`).
+Ganti `test_contract_dasar.py` dengan `test_contract_listener.py`, `test_contract_bayar.py`, `test_contract_api.py`, `test_contract_webhook.py`, atau `test_api_v2.py` untuk suite lain. Semua suite Next.js sekaligus: `python scripts/run_suites.py --mode nextjs` (dari akar repo, setelah build, dengan `TEST_DATABASE_URL`). Setiap pemeriksaan mencetak `OK <nama>` atau `GAGAL <nama>` dan berhenti di kegagalan pertama. Lolos berarti baris terakhir `Semua N pemeriksaan lolos.` (`test_api_v2.py`: `Semua N pemeriksaan API v2 lolos.`).
 
 ## Fase 2: jalur pembayaran HP
 
@@ -54,7 +60,6 @@ Endpoint listener yang sudah pindah: `pair`, `events` (parser DANA ketat), `chec
 
 Keputusan fase 2:
 
-1. Notifikasi dan percobaan pertama webhook pindah ke fase 4, bersama pelindung SSRF. Fase 2 hanya mengantrekan `webhook_deliveries` seperti Python.
 2. Pembatas laju pairing disimpan di Postgres sejak fase 3 (Keputusan 2 fase 3).
 3. Aturan IP klien dan batas gagal pairing tanpa bergantung IP: lihat Keputusan 3 fase 3.
 
@@ -81,6 +86,81 @@ Perbedaan yang diterima dibanding server Python:
 - Karakter NUL di teks tetap 500 di kedua server sampai PR Python temuan fase 2 dicerminkan sebelum fase 6.
 - Node memangkas spasi di ujung nilai header (misalnya `X-API-Key`), Python tidak: key benar yang diikuti spasi diterima Next.js tetapi dijawab 401 oleh Python.
 - Next.js 16 menyisipkan `x-forwarded-proto: http` bila klien tidak mengirimnya, jadi `baseUrl` memperlakukan `http` seperti header yang tidak ada. `X-Forwarded-Proto: http` eksplisit pada host publik menghasilkan URL bayar `https`, sedangkan Python menghasilkan `http`.
+
+## Fase 4: webhook, notifikasi, dan tugas terjadwal
+
+Yang pindah:
+
+- Percobaan pertama webhook dan notifikasi (Telegram, Discord, Slack), dikirim di `after()` setelah event dicatat.
+- `GET /api/internal/cron`: coba ulang webhook, sapuan HP offline, dan retensi. Jadwalnya tiap menit di `web/vercel.json`.
+- Penjaga SSRF: aturan dan teks alasannya sama dengan Python, tetapi alamat diperiksa di dalam `lookup` koneksi, jadi yang diperiksa sama dengan yang dihubungi. Redirect tidak diikuti.
+
+Tombol tes notifikasi, tes webhook, dan "Kirim ulang" adalah form dasbor dan menyusul di fase 5. Keputusan lengkapnya di [rencana fase 4](../docs/superpowers/plans/2026-12-24-migrasi-nextjs-fase-4.md).
+
+### Berbagi database dengan server Python
+
+Urutannya wajib:
+
+1. Merge fase 4.
+2. Pemilik menjalankan ulang server Python live dengan kode hasil merge itu.
+3. Baru Next.js boleh diarahkan ke skema `qris`.
+
+Tanpa langkah 2, webhook bisa terkirim dobel: pekerja Python lama mengirim baris tanpa mengklaimnya.
+
+### Pencegahan dobel dan hilang
+
+Pengirim menyewa baris dengan memajukan `next_retry_at` 120 detik, lalu mengirim di luar transaksi.
+
+| Kejadian | Yang terjadi |
+|---|---|
+| `after()` dan cron, atau dua cron, berebut baris | `FOR UPDATE SKIP LOCKED`: satu menang, yang lain melewati |
+| Pekerja Python dan Next.js berebut baris | `UPDATE` bersyarat Python mengenai 0 baris, jadi dilewati |
+| `after()` tidak jalan | Baris tetap `pending`; cron mengirimnya |
+| Proses mati saat mengirim | Sewa habis, cron mengirim ulang |
+| `next_retry_at` diubah saat kiriman berjalan ("Kirim ulang") | Hasil kiriman lama tidak menimpa |
+| Transaksi event batal | `after()` tidak menemukan event, tidak mengirim |
+| Dua server menyapu HP offline | `UPDATE devices` bersyarat: hanya satu yang mencatat event |
+
+Jaminan webhook adalah minimal sekali. Dobel masih mungkin bila penerima sudah menjawab 200 tetapi hasilnya tidak tercatat (proses mati atau database gagal): baris dikirim lagi setelah sewa 120 detik, dengan `webhook-id` yang sama, jadi penerima bisa mengabaikannya. Python sama. Notifikasi chat hanya dikirim sekali oleh server yang mencatat event, tanpa coba ulang.
+
+### Env
+
+| Env | Isi |
+|---|---|
+| `CRON_SECRET` | Acak, minimal 16 karakter (panjangnya tidak diperiksa kode). Bila kosong, cron menjawab 401 untuk semua permintaan. |
+| `ALLOW_LOCAL_WEBHOOKS` | `1` mengizinkan URL `localhost`, `127.0.0.1`, dan `::1`. Hanya untuk uji lokal; **jangan pernah diisi di Vercel**. |
+| `RETENTION_SEEN_SIGNATURES_DAYS` | Bawaan 30 |
+| `RETENTION_IDEMPOTENCY_KEYS_DAYS` | Bawaan 7 |
+| `RETENTION_WEBHOOK_DELIVERIES_DAYS` | Bawaan 90; baris `pending` tidak pernah dihapus |
+| `RETENTION_EVENTS_DAYS` | Bawaan 180 |
+| `RETENTION_API_EVENTS_DAYS` | Bawaan 180 |
+
+Untuk `RETENTION_*`, angka 0 atau negatif mematikan sapuan tabel itu; kosong atau bukan angka memakai bawaan.
+
+### Memanggil cron di luar Vercel
+
+Di luar Vercel tidak ada yang membaca `web/vercel.json`. Jadwalkan perintah ini tiap menit, dengan `CRON_SECRET` yang sama dengan milik server:
+
+```powershell
+Invoke-RestMethod -Uri "<url server>/api/internal/cron" -Headers @{ Authorization = "Bearer $env:CRON_SECRET" }
+```
+
+Retensi jalan sendiri bila cron dipanggil pada menit 0. Untuk menjalankannya saat itu juga, pakai `<url server>/api/internal/cron?retensi=1`.
+
+### Perbedaan yang diterima dibanding server Python
+
+- Status tagihan di-commit bersama event dan antrean webhooknya. Python meng-commit status lebih dulu. Jawaban HTTP sama.
+- Percobaan ulang pertama datang 60 sampai 120 detik setelah gagal (cron per menit), bukan 60 sampai 62 detik.
+- Batas 15 detik dihitung total, termasuk DNS dan TLS; Python menghitungnya per operasi soket.
+- Event yang tercatat selama `GET /api/v2/events?wait=30` baru dikirim setelah respons selesai, atau oleh cron.
+- Kiriman satu kelompok (paling banyak 20) berjalan bersamaan, jadi urutan tiba tidak dijamin.
+- Batas 20 itu tidak berlaku lintas event: tiap event memulai percobaan pertamanya sendiri. Banyak tagihan yang kedaluwarsa bersamaan bisa membuka banyak koneksi ke satu penerima, sedangkan Python mengirim satu per satu.
+- Bila klien putus sebelum COMMIT, percobaan pertama menunggu commit sampai sekitar 4,5 detik. Bila commit lebih lambat dari itu, webhook dikirim cron dan notifikasi chat hilang.
+- Teks `error` untuk kegagalan jaringan memakai pesan Node. Kata kunci `timed out`, `certificate`, dan `ssl` tetap ada.
+- URL dinormalkan WHATWG: `https://127.1/` ditolak sebagai loopback, Python menolaknya dengan alasan lain. URL yang tidak terbaca ditolak dengan `URL tidak valid`; Python menjawab `skema tidak didukung` atau melempar galat.
+- URL webhook ber-`user:pass@` dikirim dengan Basic auth; di Python URL seperti itu selalu gagal.
+- Notifikasi membawa `User-Agent: QRISTrack-Webhooks/1`. Python memakai bawaan urllib, yang ditolak Discord dengan 403.
+- Sapuan HP offline memproses merchant satu per satu tanpa batas waktu sendiri. Sekarang aman; dengan ribuan merchant akan mendekati `maxDuration` 60 detik.
 
 ## Vektor kebenaran
 
