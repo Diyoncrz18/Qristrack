@@ -197,7 +197,7 @@ Trivy); CodeQL berjalan lewat `codeql.yml`.
 
 ## Aplikasi Android
 
-Butuh JDK 17 dan Android SDK 35. Dari folder `android`:
+Butuh JDK 17 atau lebih baru dan Android SDK platform 37.1. Dari folder `android`:
 
 ```bash
 ./gradlew assembleDebug    # APK: app/build/outputs/apk/debug/app-debug.apk

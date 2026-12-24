@@ -69,7 +69,9 @@ Sumber: [dontkillmyapp.com/tecno](https://dontkillmyapp.com/tecno).
 
 ## Build
 
-Butuh JDK 17 + Android SDK (platform 35, build-tools 35).
+Butuh JDK 17 atau lebih baru + Android SDK (platform 37.1, build-tools 36).
+`./gradlew` mengunduh Gradle 9.9.4 sendiri; AGP 9.5 memasang platform yang
+belum ada bila lisensi SDK sudah diterima.
 
 ```bash
 ./gradlew assembleDebug
