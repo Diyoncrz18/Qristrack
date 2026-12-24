@@ -180,7 +180,6 @@ Retensi jalan sendiri bila cron dipanggil pada menit 0. Untuk menjalankannya saa
 - Teks `error` untuk kegagalan jaringan memakai pesan Node. Kata kunci `timed out`, `certificate`, dan `ssl` tetap ada.
 - URL dinormalkan WHATWG: `https://127.1/` ditolak sebagai loopback, Python menolaknya dengan alasan lain. URL yang tidak terbaca ditolak dengan `URL tidak valid`; Python menjawab `skema tidak didukung` atau melempar galat.
 - URL webhook ber-`user:pass@` dikirim dengan Basic auth; di Python URL seperti itu selalu gagal.
-- Notifikasi membawa `User-Agent: QRISTrack-Webhooks/1`. Python memakai bawaan urllib, yang ditolak Discord dengan 403.
 - Sapuan HP offline memproses merchant satu per satu tanpa batas waktu sendiri. Sekarang aman; dengan ribuan merchant akan mendekati `maxDuration` 60 detik.
 
 ## Vektor kebenaran
