@@ -7,11 +7,13 @@ import ipaddress
 import json
 import os
 import sys
+import time
 from urllib.parse import parse_qs
 
 import amount_parser as ap
 import openapi_spec
 import qris
+import webhooks
 
 JALUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "lib", "vektor-python.json")
 JALUR_OPENAPI = os.path.join(os.path.dirname(JALUR), "openapi.json")
@@ -219,9 +221,90 @@ def ekstrak():
     return [{"teks": t, "pkg": k, "pola": p, "hasil": ap.extract_amount(t, k, p)} for t, k, p in EKSTRAK]
 
 
+def ssrf():
+    urls = [f"{skema}://{host}/" for skema in ("http", "https") for host in ("127.0.0.1", "localhost", "[::1]")]
+    urls += ["http://8.8.8.8/", "https://8.8.8.8/", "ftp://8.8.8.8/", "https://127.0.0.2/", "https://10.0.0.5:8443/x"]
+    lama = os.environ.get("ALLOW_LOCAL_WEBHOOKS")
+    out = []
+    for lokal in (False, True):
+        os.environ["ALLOW_LOCAL_WEBHOOKS"] = "1" if lokal else "0"
+        out += [{"url": u, "lokal": lokal, "hasil": webhooks._url_blocked(u)} for u in urls]
+    if lama is None:
+        del os.environ["ALLOW_LOCAL_WEBHOOKS"]
+    else:
+        os.environ["ALLOW_LOCAL_WEBHOOKS"] = lama
+    return out
+
+
+def teks_ip(ip):
+    # Bukan str() atau exploded: teks alamat IPv4-mapped berubah di tengah seri Python 3.12.
+    h = f"{int(ip):032x}"
+    return str(ip) if ip.version == 4 else ":".join(h[i:i + 4] for i in range(0, 32, 4))
+
+
+def ip_blokir():
+    alamat = []
+    for c in (ipaddress._IPv4Constants, ipaddress._IPv6Constants):
+        for n in c._private_networks + c._private_networks_exceptions:
+            alamat += [teks_ip(n[0]), teks_ip(n[-1])]
+    alamat += ["100.64.0.0", "100.127.255.255", "100.128.0.0", "198.18.0.0", "198.19.255.255", "224.0.0.1",
+               "ff02::1", "8.8.8.8", "2001:4860:4860::8888", "::ffff:10.0.0.1", "::ffff:8.8.8.8"]
+    out = []
+    for a in dict.fromkeys(alamat):
+        if a == "127.0.0.1" or ipaddress.ip_address(a) == ipaddress.ip_address("::1"):
+            continue  # loopback sudah diuji di ssrf
+        url = f"https://[{a}]/" if ":" in a else f"https://{a}/"
+        out.append({"ip": a, "blokir": webhooks._url_blocked(url) != ""})
+    return out
+
+
+KUNCI = [
+    "whsec_dW5pdA==", "whsec_a", "whsec_dW5pdA", "whsec_dW5p dA==", "whsec_ab-_cd==", "whsec_\u00e9", "whsec_",
+    "polos", "",
+]
+
+# (payload, secrets)
+KIRIMAN = [
+    ('{"id": "evt_1", "type": "payment.paid"}', ["whsec_dW5pdA=="]),
+    ('{"id": "evt_2"}', ["whsec_dW5pdA==", "polos"]),
+    ('{"id": "evt_3"}', [""]),
+    ('{"id": "evt_4", "catatan": "\U0001f4b0 lunas"}', ["whsec_dW5pdA=="]),
+    ("bukan json", ["whsec_dW5pdA=="]),
+    ('{"type": "tanpa id"}', ["whsec_dW5pdA=="]),
+    ('[{"id": "evt_7"}]', ["whsec_dW5pdA=="]),
+]
+
+
+def kunci():
+    return [{"secret": s, "hex": webhooks._signing_key(s).hex()} for s in KUNCI]
+
+
+def kiriman():
+    """Header yang disusun _deliver, ditangkap tanpa jaringan dan tanpa database."""
+    ts, dikirim, out = 1766102400, [], []
+
+    def tangkap(req, timeout):
+        dikirim.append(req)
+        raise OSError("tidak dikirim")
+
+    lama = webhooks.open_no_redirect, webhooks._url_blocked, webhooks._secrets_for, time.time
+    try:
+        webhooks.open_no_redirect, webhooks._url_blocked, time.time = tangkap, lambda url: "", lambda: ts
+        for i, (payload, secrets) in enumerate(KIRIMAN):
+            webhooks._secrets_for = lambda row, s=secrets: s
+            webhooks._deliver({"id": f"whd_{i}", "url": "https://contoh.test/", "payload": payload})
+            out.append({"id": f"whd_{i}", "payload": payload, "secrets": secrets, "ts": str(ts),
+                        "header": {k.lower(): v for k, v in dikirim[-1].header_items()}})
+    finally:
+        webhooks.open_no_redirect, webhooks._url_blocked, webhooks._secrets_for, time.time = lama
+    return out
+
+
 def bangun():
     return {"teks_int": teks_int(), "nilai_json": nilai_json(), "pola_bawaan": pola_bawaan(), "ekstrak": ekstrak(),
-            "dinamis": dinamis(), "sampel": sampel(), "b64": b64(), "dumps": dumps(), "qs": qs(), "ip": ip()}
+            "dinamis": dinamis(), "sampel": sampel(), "b64": b64(), "dumps": dumps(), "qs": qs(), "ip": ip(),
+            "ssrf": ssrf(), "ip_blokir": ip_blokir(),
+            "kunci": kunci(), "kiriman": kiriman()}
 
 
 def serialkan(d):
