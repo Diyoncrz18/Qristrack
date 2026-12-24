@@ -25,6 +25,8 @@ def _post(url: str, payload: dict) -> tuple[str, str]:
         req = urllib.request.Request(  # noqa: S310 URL webhook dari merchant, skema dibatasi http/https oleh _url_blocked
             url, data=json.dumps(payload).encode(), method="POST")
         req.add_header("Content-Type", "application/json")
+        # Discord menolak User-Agent bawaan urllib (403, error code: 1010).
+        req.add_header("User-Agent", "QRISTrack-Webhooks/1")
         # Tanpa redirect, sama seperti webhook (anti SSRF via 3xx).
         with open_no_redirect(req, timeout=10) as resp:
             status = resp.status
