@@ -118,13 +118,13 @@ export function pyStrip(s: string): string {
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-// base64.urlsafe_b64decode(s.encode()) mode tidak ketat CPython 3.12; null bila binascii.Error.
-export function pyB64UrlDecode(s: string): Uint8Array | null {
+// Inti a2b_base64 mode tidak ketat CPython 3.12: karakter di luar alfabet dibuang; null bila binascii.Error.
+function a2b(s: string): Uint8Array | null {
   const out: number[] = [];
   let pos = 0;
   let pads = 0;
   let left = 0;
-  for (const ch of s.replaceAll("-", "+").replaceAll("_", "/")) {
+  for (const ch of s) {
     if (ch === "=") {
       if (pos >= 2 && pos + ++pads >= 4) return Uint8Array.from(out);
       continue;
@@ -139,6 +139,12 @@ export function pyB64UrlDecode(s: string): Uint8Array | null {
   }
   return pos === 0 ? Uint8Array.from(out) : null;
 }
+
+// base64.urlsafe_b64decode(s.encode())
+export const pyB64UrlDecode = (s: string): Uint8Array | null => a2b(s.replaceAll("-", "+").replaceAll("_", "/"));
+
+// base64.b64decode(s): argumen str non-ASCII ditolak.
+export const pyB64Decode = (s: string): Uint8Array | null => (/[^\x00-\x7f]/.test(s) ? null : a2b(s));
 
 export const pyB64UrlEncode = (b: Uint8Array): string =>
   Buffer.from(b).toString("base64").replaceAll("+", "-").replaceAll("/", "_");

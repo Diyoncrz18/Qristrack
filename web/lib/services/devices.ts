@@ -1,4 +1,5 @@
-import { nowMs, type Tx } from "../db";
+import { nowMs, withDb, type Tx } from "../db";
+import { logError } from "./dispatch";
 import { recordEvent } from "./events";
 
 // Salinan persis server/services.py:26-31.
@@ -58,9 +59,26 @@ export async function refreshDeviceStates(tx: Tx, merchantId: string): Promise<v
     const seen = row.last_seen_at as number | null;
     const online = seen && seen >= nowMs() - DEVICE_ONLINE_WINDOW_S * 1000 ? 1 : 0;
     if (online !== (row.online_state || 0)) {
-      await tx`UPDATE devices SET online_state=${online} WHERE id=${row.id}`;
-      await recordEvent(tx, merchantId, online ? "device.online" : "device.offline", true,
-        { device: { id: row.id, name: row.name, online: Boolean(online) } });
+      // Bersyarat: hanya satu proses yang mencatat perubahan, dan HP yang berkontak setelah dibaca tidak tercatat offline.
+      const { count } = await tx`UPDATE devices SET online_state=${online} WHERE id=${row.id}
+        AND COALESCE(online_state,0)<>${online} AND COALESCE(last_seen_at,0)=${seen || 0}`;
+      if (count) {
+        await recordEvent(tx, merchantId, online ? "device.online" : "device.offline", true,
+          { device: { id: row.id, name: row.name, online: Boolean(online) } });
+      }
     }
   }
+}
+
+// server/services.py:251-258. Satu merchant gagal tidak menghentikan yang lain; galat pertamanya tetap dilempar.
+export async function refreshAllDeviceStates(): Promise<void> {
+  const rows = await withDb((tx) => tx<{ merchant_id: string }[]>`SELECT DISTINCT merchant_id FROM devices WHERE revoked=0`);
+  const galat: unknown[] = [];
+  for (const { merchant_id } of rows) {
+    await withDb((tx) => refreshDeviceStates(tx, merchant_id)).catch((e) => {
+      logError(`sapuan HP merchant ${merchant_id}`, e);
+      galat.push(e);
+    });
+  }
+  if (galat.length) throw galat[0];
 }

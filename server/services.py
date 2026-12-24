@@ -239,13 +239,18 @@ def refresh_device_states(merchant_id: str) -> None:
     for row in rows:
         online = 1 if device_online(row) else 0
         if online != (row["online_state"] or 0):
-            c.execute("UPDATE devices SET online_state=? WHERE id=?",
-                      (online, row["id"]))
+            # Bersyarat: hanya satu proses yang mencatat perubahan, dan HP yang
+            # berkontak setelah dibaca tidak tercatat offline.
+            cur = c.execute(
+                "UPDATE devices SET online_state=? WHERE id=? "
+                "AND COALESCE(online_state,0)<>? AND COALESCE(last_seen_at,0)=?",
+                (online, row["id"], online, row["last_seen_at"] or 0))
             c.commit()
-            record_event(merchant_id,
-                         "device.online" if online else "device.offline", True,
-                         {"device": {"id": row["id"], "name": row["name"],
-                                     "online": bool(online)}})
+            if cur.rowcount:
+                record_event(merchant_id,
+                             "device.online" if online else "device.offline", True,
+                             {"device": {"id": row["id"], "name": row["name"],
+                                         "online": bool(online)}})
 
 
 def refresh_all_device_states() -> None:

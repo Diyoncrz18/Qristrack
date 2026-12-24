@@ -27,7 +27,8 @@ def server_env(port: int, suite: str, db_file: str) -> dict:
                ALLOW_REGISTRATION="1", ALLOW_LOCAL_WEBHOOKS="1",
                BACKUP_INTERVAL_HOURS="0",
                TRUST_PROXY="1",  # hanya dibaca Next.js; Python memercayai XFF dari peer loopback
-               HOSTNAME="127.0.0.1")  # dibaca server.js standalone Next.js
+               HOSTNAME="127.0.0.1",  # dibaca server.js standalone Next.js
+               CRON_SECRET="rahasia-cron-uji")  # noqa: S106 nilai uji, hanya dibaca Next.js
     if BACKEND == "postgres":
         env.update(DATABASE_URL=URL, DB_SCHEMA=f"test_{suite}")
     else:
@@ -121,7 +122,7 @@ def execute(sql: str, params: tuple = ()) -> int:
         import db
         with _pg(SUITE) as c:  # keluar dari with = commit
             return c.execute(db.translate_sql(sql), params).rowcount
-    c = sqlite3.connect(DB_FILE)
+    c = sqlite3.connect(DB_FILE, timeout=30)  # server dan pekerjanya ikut menulis; 5 detik kurang di mesin sibuk
     try:
         n = c.execute(sql, params).rowcount
         c.commit()

@@ -23,6 +23,7 @@ os.environ.pop("ALLOW_LOCAL_WEBHOOKS", None)
 import db
 import notify
 import security
+import services
 import webhooks
 
 N = 0
@@ -278,6 +279,92 @@ check("tick: percobaan habis -> failed", r["status"] == "failed" and r["attempts
 r = row("t_nanti")
 check("tick: belum jatuh tempo tidak disentuh", r["status"] == "pending" and r["attempts"] == 0)
 
+# ---- webhooks: _tick menyewa baris sebelum mengirim ----
+real_deliver = webhooks._deliver
+seen = []
+
+
+def intip_sewa(r):
+    seen.append(row("k1")["next_retry_at"])
+    return 200, ""
+
+
+webhooks._deliver = intip_sewa
+add_delivery("k1")
+before = db.now_ms()
+webhooks._tick()
+webhooks._deliver = real_deliver
+check("tick: baris disewa selama dikirim",
+      seen and seen[0] >= before + 100_000 and row("k1")["status"] == "delivered", seen)
+
+
+def rebut_k3(r):
+    seen.append(r["id"])
+    if r["id"] == "k2":
+        C.execute("UPDATE webhook_deliveries SET next_retry_at=? WHERE id='k3'", (db.now_ms() + 120_000,))
+        C.commit()
+    return 200, ""
+
+
+seen.clear()
+webhooks._deliver = rebut_k3
+add_delivery("k2")
+add_delivery("k3", due=1)
+webhooks._tick()
+webhooks._deliver = real_deliver
+check("tick: baris yang diambil pihak lain dilewati", seen == ["k2"] and row("k3")["attempts"] == 0, seen)
+
+
+def kirim_ulang(r):
+    C.execute("UPDATE webhook_deliveries SET status='pending', attempts=0, next_retry_at=? WHERE id='k4'",
+              (db.now_ms(),))
+    C.commit()
+    return 200, ""
+
+
+webhooks._deliver = kirim_ulang
+add_delivery("k4")
+webhooks._tick()
+webhooks._deliver = real_deliver
+r = row("k4")
+check("tick: kirim ulang di tengah kiriman tidak tertimpa", r["status"] == "pending" and r["attempts"] == 0)
+
+# ---- status HP: perubahan diklaim lewat UPDATE bersyarat ----
+C.execute("INSERT INTO devices (id,merchant_id,name,secret,paired_at,last_seen_at,online_state) "
+          "VALUES ('d_off','m3','HP uji',?,1,?,1)", (b"x", db.now_ms() - 3_600_000))
+C.commit()
+real_online = services.device_online
+
+
+def dicatat_pihak_lain(r):
+    C.execute("UPDATE devices SET online_state=0 WHERE id='d_off'")
+    C.commit()
+    return False
+
+
+services.device_online = dicatat_pihak_lain
+services.refresh_device_states("m3")
+services.device_online = real_online
+check("status HP: perubahan yang sudah dicatat pihak lain tidak dicatat lagi",
+      C.execute("SELECT COUNT(*) v FROM api_events WHERE type='device.offline'").fetchone()["v"] == 0)
+
+C.execute("UPDATE devices SET online_state=1 WHERE id='d_off'")
+C.commit()
+
+
+def berkontak_lagi(r):
+    C.execute("UPDATE devices SET last_seen_at=? WHERE id='d_off'", (db.now_ms(),))
+    C.commit()
+    return False
+
+
+services.device_online = berkontak_lagi
+services.refresh_device_states("m3")
+services.device_online = real_online
+check("status HP: HP yang berkontak setelah dibaca tidak tercatat offline",
+      C.execute("SELECT COUNT(*) v FROM api_events WHERE type='device.offline'").fetchone()["v"] == 0
+      and C.execute("SELECT online_state v FROM devices WHERE id='d_off'").fetchone()["v"] == 1)
+
 # ---- webhooks: log galat dan worker ----
 webhooks._seen_errors.clear()
 buf = io.StringIO()
@@ -334,6 +421,19 @@ with redirect_stdout(buf):
     webhooks.run_forever()
 webhooks._tick = real_tick
 check("run_forever: galat dicatat sekali dan loop lanjut", buf.getvalue().count("tick rusak") == 1)
+
+
+def macet():  # seperti "database is locked": galat saat transaksi masih terbuka
+    db.conn().execute("UPDATE merchants SET name=name")
+    raise RuntimeError("database is locked")
+
+
+webhooks._tick = macet
+webhooks._stop = FakeStop(1)
+with redirect_stdout(io.StringIO()):
+    webhooks.run_forever()
+webhooks._tick = real_tick
+check("run_forever: galat tidak meninggalkan transaksi terbuka", not db.conn().in_transaction)
 
 webhooks._stop = real_stop
 add_delivery("r2")
