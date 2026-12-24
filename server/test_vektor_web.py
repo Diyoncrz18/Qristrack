@@ -236,12 +236,17 @@ def ssrf():
     return out
 
 
+def teks_ip(ip):
+    # Bukan str() atau exploded: teks alamat IPv4-mapped berubah di tengah seri Python 3.12.
+    h = f"{int(ip):032x}"
+    return str(ip) if ip.version == 4 else ":".join(h[i:i + 4] for i in range(0, 32, 4))
+
+
 def ip_blokir():
     alamat = []
     for c in (ipaddress._IPv4Constants, ipaddress._IPv6Constants):
         for n in c._private_networks + c._private_networks_exceptions:
-            # exploded: str() alamat IPv4-mapped berubah di Python 3.13
-            alamat += [n[0].exploded, n[-1].exploded]
+            alamat += [teks_ip(n[0]), teks_ip(n[-1])]
     alamat += ["100.64.0.0", "100.127.255.255", "100.128.0.0", "198.18.0.0", "198.19.255.255", "224.0.0.1",
                "ff02::1", "8.8.8.8", "2001:4860:4860::8888", "::ffff:10.0.0.1", "::ffff:8.8.8.8"]
     out = []
